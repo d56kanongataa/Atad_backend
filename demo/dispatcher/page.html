@@ -1,205 +1,325 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dispatch board</title>
-<meta name="claude:search" content="A dispatcher's board for a transport cooperative's shuttles and jeepneys. See waiting ride, parcel and food delivery requests, see which vehicles are free, and assign a job in one tap; the board explains why a vehicle can't take it. Track trips from pickup to done and flag incidents so the driver keeps the right rear-view-mirror dashcam clip. Styled like a black, white and red departure board.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="An Atad Patrol dispatcher's board for a cooperative's shuttles and jeepneys. See waiting ride, parcel and food delivery requests, see which vehicles are free, and assign a job from a bottom sheet that explains why a vehicle can't take it. Track trips from pickup to done and flag incidents so the driver keeps the right rear-view-mirror dashcam clip. Flat delivery-app look in cyan, red and navy.">
 <style>
-/* VOICE: calm, plain words, built for a dispatcher at 5 AM on a phone.
-   IDEA: a terminal departure board: what's waiting, who's free, who's out.
-   PICTURE: three huge live counters, then the job cards themselves.
-   COLOUR and TYPE: white, black, signal red #e4002b, green for "ready"; Archivo wide 800.
-   LAYOUT: tabs on phones, three columns from 960px; thick top rules. */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9c9c9c);--line:light-dark(#111,#f2f2f2);--soft:light-dark(#f1f1f1,#1d1d1d);--red:#e4002b;--ok:light-dark(#08703a,#41d17f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: friendly delivery-app clarity for a dispatcher on a phone at dawn.
+   IDEA: the Atad customer app turned around: the same cards, chips and sheets, seen from the dispatch desk.
+   PICTURE: three stat tiles on top, then job cards with a pickup-to-drop-off route line.
+   COLOUR and TYPE: Atad cyan #0AA2E0, scooter red for actions, navy; pale blue paper; system font, heavy weights. Flat: no gradients, no shadows.
+   LAYOUT: tabs from the stat tiles on phones; three columns from 960px; assign in a bottom sheet. */
+:root{
+  --cyan:#0AA2E0;--cyan-ink:#00618A;--cyan-50:#E3F5FD;--cyan-100:#C4EAFB;
+  --red:#E0141F;--red-ink:#B30F18;--red-50:#FDE8E9;
+  --navy:#2B3FA0;--navy-50:#E9ECF8;--ink:#111A2B;--ink-2:#3A4A5E;--muted:#5D7084;
+  --paper:#EAF4FA;--card:#fff;--border:rgba(17,26,43,.11);--line:#DCE7EF;
+  --green:#0B7A43;--green-50:#E3F6EC;--amber:#8A5300;--amber-50:#FFF4E0;
+  --ease:cubic-bezier(.2,.7,.3,1);color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
-header{border-top:8px solid var(--line);padding-top:16px}
-h1{font-stretch:112%;font-weight:800;font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0}
-.sub{color:var(--mute);font-size:14px;margin:4px 0 14px}
-.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--line);border-bottom:3px solid var(--line)}
-.board button{all:unset;cursor:pointer;padding:10px 8px 12px;border-right:1px solid var(--soft)}
-.board button:last-child{border-right:0}
-.board b{display:block;font-stretch:125%;font-weight:800;font-size:clamp(40px,11vw,72px);line-height:1}
-.board span{font-size:14px;font-weight:700}
-.board button[aria-selected=true]{box-shadow:inset 0 -6px 0 var(--red)}
-.board button:focus-visible{outline:3px solid var(--red)}
-.cols{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);padding:18px 0 40px}
-@media(min-width:960px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.board button{cursor:default}.board button[aria-selected=true]{box-shadow:none}.col[hidden]{display:block!important}}
-h2{font-stretch:110%;font-weight:800;font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.card{border-top:4px solid var(--line);padding:12px 0 14px}
-.card+.card{margin-top:6px}
-.kind{font-weight:800;font-stretch:110%}
-.kind.ride{color:var(--ink)}.kind.food,.kind.parcel{color:var(--red)}
-.route{margin:4px 0;font-size:15px}
-.meta{color:var(--mute);font-size:14px}
-.fare{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-.btn{font:800 16px Archivo,sans-serif;font-stretch:108%;min-height:46px;padding:10px 16px;border:0;background:var(--red);color:#fff;cursor:pointer}
-.btn.dark{background:var(--line);color:var(--bg)}
-.btn.line{background:none;color:var(--ink);border:2px solid var(--line)}
-.btn:focus-visible,.pick:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.pill{display:inline-block;font-size:13px;font-weight:800;padding:2px 8px;border:2px solid var(--line);white-space:nowrap}
-.pill.solid{background:var(--line);color:var(--bg)}
-.pill.red{border-color:var(--red);color:var(--red)}
-.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg);border:0;border-top:1px solid var(--soft);padding:10px 4px;cursor:pointer;min-height:56px}
-.pick:hover{background:var(--soft)}
-.pick[disabled]{cursor:not-allowed;opacity:.62}
-.pick .why{grid-column:1/-1;font-size:14px}
-.ok{color:var(--ok);font-weight:700}.no{color:var(--red);font-weight:700}
-.veh{border-top:1px solid var(--soft);padding:10px 0}
-.veh summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;min-height:44px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:16px;height:16px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 14px 40px}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;padding:12px 0}
+.brand{background:#fff;border-radius:14px;padding:4px 8px;line-height:0;border:1px solid var(--border)}
+.brand img{height:40px;width:auto}
+.ttl{flex:1}
+.ttl h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.ttl p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.newbtn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--cyan);background:#fff;color:var(--cyan-ink);font-weight:800;border-radius:22px;padding:0 14px;min-height:44px;white-space:nowrap}
+.newbtn:active{background:var(--cyan-50)}
+
+/* stat tiles */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:1.5px solid var(--border);border-radius:16px;padding:10px 12px 12px;min-height:84px}
+.stat b{font-size:clamp(30px,8vw,40px);font-weight:900;line-height:1;letter-spacing:-.03em}
+.stat span{font-size:13px;font-weight:700;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.stat .dot{width:8px;height:8px;border-radius:50%}
+.stat[data-c=req] b{color:var(--red)}.stat[data-c=req] .dot{background:var(--red)}
+.stat[data-c=veh] b{color:var(--cyan-ink)}.stat[data-c=veh] .dot{background:var(--cyan)}
+.stat[data-c=trip] b{color:var(--navy)}.stat[data-c=trip] .dot{background:var(--navy)}
+.stat[aria-selected=true]{border-color:var(--ink);background:#fff}
+@media(min-width:960px){.stat{cursor:default}.stat[aria-selected=true]{border-color:var(--border)}}
+
+.cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);margin-top:16px}
+@media(min-width:960px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.col[hidden]{display:block!important}}
+.col h2{margin:0 0 10px;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.col h2 .cnt{font-size:12px;font-weight:800;background:#fff;border:1px solid var(--border);border-radius:10px;padding:1px 8px;color:var(--ink-2)}
+.stack{display:grid;gap:10px}
+
+/* cards */
+.card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:14px}
+.card.new{animation:rise .4s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.chead{display:flex;align-items:center;gap:10px}
+.tile{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.t-ride{background:var(--cyan-50);color:var(--cyan-ink)}
+.t-food{background:var(--red-50);color:var(--red)}
+.t-parcel{background:var(--navy-50);color:var(--navy)}
+.chead b{display:block;font-size:16px;font-weight:800}
+.chead small{display:block;color:var(--muted);font-size:13px}
+.chead .grow{flex:1}
+.fare{font-size:18px;font-weight:900;white-space:nowrap}
+.route{position:relative;margin:12px 0 0;padding-left:22px;display:grid;gap:8px;font-size:14.5px}
+.route::before{content:"";position:absolute;left:6px;top:10px;bottom:10px;border-left:2px dotted var(--line)}
+.route div{position:relative}
+.route div::before{content:"";position:absolute;left:-21px;top:1px;width:12px;height:12px;border-radius:50%;border:3px solid var(--cyan);background:#fff}
+.route div.to::before{border-color:var(--red);background:var(--red);border-radius:50% 50% 50% 0;transform:rotate(-45deg);top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--ink-2);background:var(--paper);border-radius:20px;padding:4px 10px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;min-height:48px;border:0;border-radius:14px;background:var(--red);color:#fff;font-size:16px;font-weight:800}
+.cta:active{background:var(--red-ink)}
+.cta.cyan{background:var(--cyan-ink)}
+.cta:disabled{opacity:.4;cursor:default}
+.ghost{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--border);background:#fff;border-radius:12px;min-height:44px;padding:0 12px;font-weight:700;color:var(--ink-2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .cta{width:auto;flex:1}
+.empty{background:#fff;border:1.5px dashed var(--line);border-radius:18px;padding:22px 16px;text-align:center;color:var(--muted)}
+
+/* mode chips */
+.mode{display:inline-flex;font-size:12px;font-weight:800;border-radius:8px;padding:3px 8px;white-space:nowrap}
+.m-MODE_PUV{background:var(--navy-50);color:var(--navy)}
+.m-MODE_RIDE_HAILING{background:var(--cyan-50);color:var(--cyan-ink)}
+.m-MODE_DELIVERY{background:var(--red-50);color:var(--red)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--cyan-50);color:var(--cyan-ink);display:grid;place-items:center;font-weight:900;flex:none}
+.ok{color:var(--green)}.no{color:var(--muted)}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
+
+/* vehicles */
+.vlist{background:#fff;border:1px solid var(--border);border-radius:18px;overflow:hidden}
+.veh{border-top:1px solid var(--line)}
+.veh:first-child{border-top:0}
+.veh summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;min-height:64px}
 .veh summary::-webkit-details-marker{display:none}
-.plate{font-weight:800;font-stretch:112%}
-.sim{background:var(--soft);padding:10px;margin-top:8px;font-size:14px}
-.sim .row{margin-top:6px}
-.step button{width:40px;height:40px;font:800 18px Archivo;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-.chip{font:700 14px Archivo,sans-serif;padding:8px 10px;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-.chip[aria-pressed=true]{background:var(--line);color:var(--bg)}
-input[type=text]{width:100%;font:16px Archivo;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
-.clip{border-left:6px solid var(--red);background:var(--soft);padding:10px 12px;margin-top:10px}
-.clip strong{font-size:18px;font-variant-numeric:tabular-nums}
-.empty{color:var(--mute);padding:14px 0;border-top:1px solid var(--soft)}
-.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--line);color:var(--bg);padding:12px 18px;font-weight:700;max-width:92vw;z-index:9}
-footer{color:var(--mute);font-size:13px;padding-bottom:30px}
-@media(prefers-reduced-motion:no-preference){.new{animation:flash 1.2s ease-out}@keyframes flash{from{background:color-mix(in srgb,var(--red) 22%,transparent)}to{background:transparent}}}
+.veh .grow{flex:1}
+.veh b{display:block;font-weight:800}
+.veh small{display:block;color:var(--muted);font-size:13px}
+.vbody{padding:0 14px 14px 64px;font-size:13.5px;color:var(--ink-2);display:grid;gap:10px}
+.sim{background:var(--paper);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.sim b{font-size:12px;color:var(--muted);font-weight:800}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);background:#fff;font-size:20px;font-weight:800;line-height:1}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:none;padding:0;width:100%;min-height:40px;text-align:left;font-weight:700}
+.sw i{width:46px;height:28px;border-radius:14px;background:#C9D6E0;position:relative;flex:none;transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.sw[aria-checked=true] i{background:var(--cyan)}
+.sw[aria-checked=true] i::after{transform:translateX(18px)}
+
+/* trip progress */
+.prog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:12px}
+.prog span{font-size:12px;font-weight:700;color:var(--muted);padding-top:8px;border-top:4px solid var(--line)}
+.prog span.on{color:var(--cyan-ink);border-color:var(--cyan)}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}
+.pick{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:0 14px;min-height:40px;font-weight:700;font-size:14px}
+.pick[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+input[type=text]{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid var(--border);border-radius:12px;background:#fff}
+.incbox{margin-top:12px;background:var(--paper);border-radius:14px;padding:12px;display:grid;gap:10px}
+.incbox b{font-size:14px}
+
+/* clip card */
+.clip{background:var(--amber-50);border:1px solid #F3D9A6;border-radius:18px;padding:14px;display:grid;gap:6px;font-size:14px;color:var(--ink-2)}
+.clip .chead b{font-size:15px;color:var(--ink)}
+.clip .tile{background:#fff;color:var(--amber)}
+.clip .time{font-size:24px;font-weight:900;color:var(--ink);letter-spacing:-.02em}
+.clip .due{color:var(--amber);font-weight:800}
+
+/* bottom sheet */
+.scrim{position:fixed;inset:0;background:rgba(17,26,43,.45);z-index:20;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{position:fixed;z-index:21;left:0;right:0;bottom:0;max-height:86vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:6px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:up .28s var(--ease)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:640px){.sheet{left:50%;right:auto;bottom:24px;width:440px;transform:translateX(-50%);border-radius:22px;animation:fade .2s}}
+.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.sheet h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.sheet .sub{color:var(--muted);font-size:14px;margin:2px 0 12px}
+.grp{font-size:12px;font-weight:800;color:var(--muted);margin:14px 0 6px}
+.vopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--border);background:#fff;border-radius:14px;padding:10px 12px;min-height:64px;margin-bottom:8px}
+.vopt:not(:disabled):active{border-color:var(--cyan);background:var(--cyan-50)}
+.vopt:disabled{cursor:default;background:var(--paper);border-color:transparent}
+.vopt:disabled .av{background:#fff;color:var(--muted)}
+.vopt .grow{flex:1}
+.vopt b{display:block;font-weight:800}
+.vopt small{display:block;font-size:13px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:#fff;font-weight:700;border-radius:22px;padding:11px 18px;display:flex;gap:8px;align-items:center;max-width:92vw;animation:up .25s var(--ease)}
+.foot{margin-top:22px;color:var(--muted);font-size:12.5px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-ride" viewBox="0 0 24 24"><path d="M5 16V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8M3 16h18v2H3zM7 19v1M17 19v1M5 11h14"/></symbol>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-parcel" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+<symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></symbol>
+</svg>
 <div class="wrap">
-<header>
-<h1>Dispatch board</h1>
-<p class="sub">Demo TSC · sample data · <span id="clock"></span></p>
+<header class="top">
+<span class="brand"><img src="__LOGO__" alt="Atad Patrol" width="51" height="40"></span>
+<div class="ttl"><h1>Dispatch</h1><p>Demo TSC · <span id="clock"></span></p></div>
+<button class="newbtn" id="sim" aria-label="Simulate a new request"><svg class="ic sm"><use href="#i-plus"/></svg>New</button>
 </header>
-<div class="board" role="tablist" aria-label="Board">
-<button role="tab" data-c="req" aria-selected="true"><b id="nReq">0</b><span>Waiting</span></button>
-<button role="tab" data-c="veh" aria-selected="false"><b id="nFree">0</b><span>Vehicles free</span></button>
-<button role="tab" data-c="trip" aria-selected="false"><b id="nTrip">0</b><span>On a trip</span></button>
+<div class="stats" role="tablist" aria-label="Board">
+<button class="stat" role="tab" data-c="req" aria-selected="true"><b class="num" id="nReq">0</b><span><i class="dot"></i>Waiting</span></button>
+<button class="stat" role="tab" data-c="veh" aria-selected="false"><b class="num" id="nFree">0</b><span><i class="dot"></i>Free</span></button>
+<button class="stat" role="tab" data-c="trip" aria-selected="false"><b class="num" id="nTrip">0</b><span><i class="dot"></i>On a trip</span></button>
 </div>
 <div class="cols">
-<section class="col" id="req"><h2>Waiting <button class="btn line" id="sim" style="min-height:40px;padding:6px 10px;font-size:14px">+ New request</button></h2><div id="reqList"></div></section>
-<section class="col" id="veh" hidden><h2>Vehicles</h2><p class="meta" style="margin:0 0 6px">Tap a vehicle to see what its driver's app reports.</p><div id="vehList"></div></section>
-<section class="col" id="trip" hidden><h2>On a trip</h2><div id="tripList"></div><h2 style="margin-top:22px">Dashcam clips to keep</h2><div id="incList"></div></section>
+<section class="col" id="req"><h2>Waiting for a vehicle</h2><div class="stack" id="reqList"></div></section>
+<section class="col" id="veh" hidden><h2>Fleet <span class="cnt" id="nVeh"></span></h2><div class="vlist" id="vehList"></div></section>
+<section class="col" id="trip" hidden><h2>On a trip</h2><div class="stack" id="tripList"></div><h2 style="margin-top:20px">Dashcam clips to save</h2><div class="stack" id="incList"></div></section>
 </div>
-<footer>Runs the real dispatch rules in your browser with a fictional fleet. Fares use placeholder rates. Dashcam footage stays on each mirror's SD card; the board only says which clip to keep.</footer>
+<p class="foot">Demo with a fictional fleet and placeholder fares. Dashcam video stays on each mirror's SD card; the board only says which clip to save.</p>
 </div>
-<div class="toast" id="toast" hidden role="status"></div>
+<div id="sheetHost"></div>
+<div id="toastHost" role="status"></div>
 
 <script>/*KAFA*/</script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
 const peso=c=>'₱'+Math.round(c/100).toLocaleString('en-PH');
 const TZ={timeZone:'Asia/Manila'};
 const hm=d=>new Date(d).toLocaleTimeString('en-PH',{...TZ,hour:'numeric',minute:'2-digit'});
-const dayhm=d=>new Date(d).toLocaleString('en-PH',{...TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const dayhm=d=>new Date(d).toLocaleString('en-PH',{...TZ,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const MODE={MODE_PUV:'PUV route',MODE_RIDE_HAILING:'Ride',MODE_DELIVERY:'Delivery'};
-const KIND={MODE_RIDE_HAILING:['ride','Ride'],MODE_DELIVERY:['parcel','Parcel']};
-const WHY={DELIVERY_REQUIRES_OFF_ROUTE:'Still on its PUV route',DELIVERY_REQUIRES_EMPTY_VEHICLE:'Has passengers aboard',PUV_PASSENGERS_ABOARD:'PUV passengers still aboard',DRIVER_NOT_LIVE:'Driver not yet cleared by LTFRB',MODE_DISABLED_BY_TSC:'Mode switched off by the cooperative',TRIP_IN_PROGRESS:'Busy on a trip'};
+const WHY={DELIVERY_REQUIRES_OFF_ROUTE:'Still on its PUV route',DELIVERY_REQUIRES_EMPTY_VEHICLE:'Has passengers aboard',PUV_PASSENGERS_ABOARD:'PUV passengers still aboard',DRIVER_NOT_LIVE:'Driver not yet cleared by LTFRB',MODE_DISABLED_BY_TSC:'Mode turned off by the cooperative',TRIP_IN_PROGRESS:'Busy on a trip'};
 const INC={PASSENGER_DISPUTE:'Passenger dispute',ACCIDENT:'Accident',DAMAGE:'Damage',OTHER:'Other'};
+const initials=n=>String(n||'?').slice(0,2).toUpperCase();
 const ME='dispatcher-demo';
-let K,coop,openAssign=null,openInc=null,newest=null;
+let K,coop,assignFor=null,openInc=null,pendingKind=null,newest=null;
+const openVeh=new Set(),info=new Map();
 
 const PRESETS=[
- {mode:'MODE_RIDE_HAILING',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',km:4.2,min:14,who:'2 passengers'},
- {mode:'MODE_DELIVERY',label:'Food order',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2× Chicken Inasal, 1× Halo-Halo'},
- {mode:'MODE_DELIVERY',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Sack of rice, 2 boxes'},
- {mode:'MODE_RIDE_HAILING',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',km:9,min:25,who:'Senior + 1'},
- {mode:'MODE_DELIVERY',label:'Food order',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1× Pork Sisig'},
+ {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',km:4.2,min:14,what:'2 passengers'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food order',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2× Chicken Inasal, 1× Halo-Halo'},
+ {mode:'MODE_DELIVERY',type:'parcel',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Sack of rice, 2 boxes · 18 kg'},
+ {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',km:9,min:25,what:'Senior + 1'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food order',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1× Pork Sisig'},
 ];
-let pi=0; const info=new Map(); // tripId -> preset (demo labels only)
+let pi=0;
 async function addRequest(){
   const p=PRESETS[pi++%PRESETS.length];
   const t=await K.dispatch.createTrip({mode:p.mode,pickup:{lat:15.03,lng:120.68},dropoff:{lat:15.05,lng:120.7},distanceKm:p.km,durationMin:p.min,cargo:p.kg?{weightKg:p.kg,description:p.what}:undefined},'demo');
-  info.set(t.id,p); newest=t.id; return t;
+  info.set(t.id,p);newest=t.id;return t;
 }
-
 async function load(){
   const [trips,vehicles,drivers,incidents]=await Promise.all([K.repos.trips.list(),K.repos.vehicles.list(),K.repos.drivers.list(),K.dispatch.incidents('coop')]);
   coop=await K.repos.cooperatives.get('coop');
-  const D=Object.fromEntries(drivers.map(d=>[d.id,d]));
-  return {trips,vehicles,D,incidents};
+  return {trips,vehicles,D:Object.fromEntries(drivers.map(d=>[d.id,d])),incidents};
 }
-
 function check(v,trip,D){
   const d=D[v.driverId];
   if(!d?.isLive) return {ok:false,why:WHY.DRIVER_NOT_LIVE};
   if(v.activeTripId) return {ok:false,why:WHY.TRIP_IN_PROGRESS};
   if(v.mode===trip.mode) return {ok:true,why:'Ready now'};
   const r=K.canTransition(v,trip.mode,coop,d);
-  return r.ok?{ok:true,why:`Ready · switches ${MODE[v.mode]} → ${MODE[trip.mode]}`}:{ok:false,why:WHY[r.error]||r.message};
+  return r.ok?{ok:true,why:`Ready · switches to ${MODE[trip.mode]}`}:{ok:false,why:WHY[r.error]||r.message};
 }
+const head=(t,right)=>{const p=info.get(t.id)||{};return `<div class="chead"><span class="tile t-${p.type}">${ic(p.type)}</span><div class="grow"><b>${esc(p.label)}</b><small>${esc(p.what||'')}</small></div>${right}</div>`};
+const route=t=>{const p=info.get(t.id)||{};return `<div class="route"><div>${esc(p.from)}</div><div class="to">${esc(p.to)}</div></div>`};
 
 async function render(){
   const {trips,vehicles,D,incidents}=await load();
   const waiting=trips.filter(t=>t.status==='REQUESTED');
-  const active=trips.filter(t=>t.status==='ASSIGNED'||t.status==='STARTED');
+  const active=trips.filter(t=>t.status==='ASSIGNED'||t.status==='STARTED').sort((a,b)=>(b.status==='STARTED')-(a.status==='STARTED'));
   const free=vehicles.filter(v=>!v.activeTripId&&D[v.driverId]?.isLive);
-  $('#nReq').textContent=waiting.length;$('#nFree').textContent=free.length;$('#nTrip').textContent=active.length;
-  const desc=t=>{const p=info.get(t.id)||{};const [cls,lbl]=KIND[t.mode];return `<div class="kind ${p.label==='Food order'?'food':cls}">${esc(p.label||lbl)}</div><div class="route">${esc(p.from)} → ${esc(p.to)}</div><div class="meta">${esc(p.who||p.what||'')} · ${t.distanceKm} km · <span class="fare">${peso(t.fare)}</span></div>`};
+  $('#nReq').textContent=waiting.length;$('#nFree').textContent=free.length;$('#nTrip').textContent=active.length;$('#nVeh').textContent=vehicles.length;
 
   $('#reqList').innerHTML=waiting.length?waiting.map(t=>{
     const mins=Math.max(0,Math.round((Date.now()-new Date(t.requestedAt))/60000));
-    let picker='';
-    if(openAssign===t.id){
-      const rows=vehicles.map(v=>({v,c:check(v,t,D)})).sort((a,b)=>(b.c.ok-a.c.ok)||((b.v.mode===t.mode)-(a.v.mode===t.mode)));
-      picker=`<div style="margin-top:8px">${rows.map(({v,c})=>`<button class="pick" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'}><span><span class="plate">${esc(v.plateNumber)}</span> · ${esc(D[v.driverId]?.fullName)}</span><span class="pill">${MODE[v.mode]}</span><span class="why ${c.ok?'ok':'no'}">${esc(c.why)}</span></button>`).join('')}</div>
-      <div class="row"><button class="btn line" data-close>Close</button></div>`;
-    }
-    return `<div class="card ${newest===t.id?'new':''}">${desc(t)}<div class="meta">Waiting ${mins} min</div>${openAssign===t.id?picker:`<div class="row"><button class="btn" data-open="${esc(t.id)}">Assign</button></div>`}</div>`;
-  }).join(''):'<p class="empty">Nothing waiting. Tap “+ New request” to try one.</p>';
+    return `<article class="card ${newest===t.id?'new':''}">${head(t,`<span class="fare num">${peso(t.fare)}</span>`)}${route(t)}
+    <div class="chips"><span class="chip">${t.distanceKm} km</span><span class="chip">${ic('clock','sm')}Waiting ${mins} min</span></div>
+    <button class="cta" data-open="${esc(t.id)}">${ic('send')}Assign a vehicle</button></article>`;
+  }).join(''):'<div class="empty">Nothing waiting right now.<br>Tap <b>New</b> to simulate a request.</div>';
 
   $('#vehList').innerHTML=vehicles.map(v=>{
     const d=D[v.driverId],busy=v.activeTripId;
-    const status=!d?.isLive?'<span class="no">Not cleared by LTFRB</span>':busy?'<span class="no">On a trip</span>':'<span class="ok">Free</span>';
-    const cam=v.dashcam?`Mirror dashcam: ${[v.dashcam.front&&'front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')}${v.dashcam.clockOffsetSec?` · clock ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'}`:''}`:'No dashcam';
-    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span><span class="plate">${esc(v.plateNumber)}</span> · ${esc(d?.fullName)}</span><span class="pill ${v.mode==='MODE_DELIVERY'?'red':v.mode==='MODE_PUV'?'solid':''}">${MODE[v.mode]}</span><span class="meta">${status} · ${v.occupancy}/${v.capacity} aboard · ${v.onPuvRoute?'on route':'off route'}</span></summary>
-    <div class="meta" style="margin-top:4px">${esc(cam)}</div>
-    <div class="sim"><b>Driver's app reports</b> (demo controls)
-      <div class="row"><span class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One fewer aboard">−</button></span><span>${v.occupancy} aboard</span><span class="step"><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more aboard">+</button></span>
-      <button class="chip" data-route="${esc(v.id)}" aria-pressed="${v.onPuvRoute}">${v.onPuvRoute?'On route':'Off route'}</button></div></div></details>`;
+    const st=!d?.isLive?`<span class="st no">${ic('x','sm')}Not cleared by LTFRB</span>`:busy?`<span class="st" style="color:var(--navy)">${ic('ride','sm')}On a trip</span>`:`<span class="st ok">${ic('check','sm')}Free</span>`;
+    const cam=v.dashcam?`${[v.dashcam.front&&'Front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')} mirror dashcam${v.dashcam.clockOffsetSec?` · clock ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'}`:''}`:'No dashcam';
+    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} <span class="mode m-${v.mode}">${MODE[v.mode]}</span></b><small>${esc(v.plateNumber)} · ${v.occupancy}/${v.capacity} aboard · ${v.onPuvRoute?'on route':'off route'}</small>${st}</span></summary>
+    <div class="vbody"><span class="st" style="color:var(--ink-2)">${ic('cam','sm')}${esc(cam)}</span>
+    <div class="sim"><b>DRIVER'S APP REPORTS (demo controls)</b>
+    <div class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One fewer aboard">−</button><span class="num"><b style="color:var(--ink);font-size:15px">${v.occupancy}</b> aboard</span><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more aboard">+</button></div>
+    <button class="sw" role="switch" aria-checked="${v.onPuvRoute}" data-route="${esc(v.id)}">On its PUV route<i></i></button></div></div></details>`;
   }).join('');
 
   $('#tripList').innerHTML=active.length?active.map(t=>{
-    const v=vehicles.find(x=>x.id===t.vehicleId),d=D[v?.driverId];
-    const next=t.status==='ASSIGNED'?`<button class="btn dark" data-adv="STARTED" data-t="${esc(t.id)}">Picked up</button><button class="btn line" data-adv="CANCELLED" data-t="${esc(t.id)}">Cancel</button>`:`<button class="btn dark" data-adv="COMPLETED" data-t="${esc(t.id)}">Done</button>`;
-    const inc=openInc===t.id?`<div class="sim"><b>What happened?</b><div class="row">${Object.entries(INC).map(([k,l])=>`<button class="chip" data-kind="${k}" aria-pressed="${pendingKind===k}">${l}</button>`).join('')}</div><input type="text" id="incNote" maxlength="200" placeholder="Short note (optional)"><div class="row"><button class="btn" data-saveinc="${esc(t.id)}" ${pendingKind?'':'disabled'}>Save and keep clip</button><button class="btn line" data-close>Close</button></div></div>`:'';
-    return `<div class="card">${desc(t)}<div style="margin-top:6px"><span class="plate">${esc(v?.plateNumber)}</span> · ${esc(d?.fullName)} · <b>${t.status==='ASSIGNED'?'Going to pickup':'Passenger/cargo aboard'}</b></div>
-    <div class="row">${next}<button class="btn line" data-inc="${esc(t.id)}">Report incident</button></div>${inc}</div>`;
-  }).join(''):'<p class="empty">No vehicles out on a job.</p>';
+    const v=vehicles.find(x=>x.id===t.vehicleId),d=D[v?.driverId],started=t.status==='STARTED';
+    const inc=openInc===t.id?`<div class="incbox"><b>What happened?</b><div class="kinds">${Object.entries(INC).map(([k,l])=>`<button class="pick" data-kind="${k}" aria-pressed="${pendingKind===k}">${l}</button>`).join('')}</div>
+      <input type="text" id="incNote" maxlength="200" placeholder="Short note (optional)" aria-label="Note">
+      <div class="row"><button class="cta" style="margin:0" data-saveinc="${esc(t.id)}" ${pendingKind?'':'disabled'}>${ic('cam')}Save dashcam clip</button><button class="ghost" data-close>Cancel</button></div></div>`:'';
+    return `<article class="card">${head(t,`<span class="fare num">${peso(t.fare)}</span>`)}
+    <div class="chead" style="margin-top:12px"><span class="av">${esc(initials(d?.fullName))}</span><div class="grow"><b style="font-size:15px">${esc(d?.fullName)}</b><small>${esc(v?.plateNumber)} · <span class="mode m-${v?.mode}">${MODE[v?.mode]}</span></small></div></div>
+    ${route(t)}
+    <div class="prog"><span class="on">Assigned</span><span class="${started?'on':''}">Picked up</span><span>Done</span></div>
+    <div class="row" style="margin-top:12px">${started?`<button class="cta cyan" style="margin:0" data-adv="COMPLETED" data-t="${esc(t.id)}">${ic('check')}Mark done</button>`:`<button class="cta cyan" style="margin:0" data-adv="STARTED" data-t="${esc(t.id)}">${ic('check')}Picked up</button><button class="ghost" data-adv="CANCELLED" data-t="${esc(t.id)}">Cancel</button>`}
+    <button class="ghost" data-inc="${esc(t.id)}" aria-label="Report incident">${ic('cam','sm')}Incident</button></div>${inc}</article>`;
+  }).join(''):'<div class="empty">No vehicles out on a job.</div>';
 
   $('#incList').innerHTML=incidents.length?incidents.slice().reverse().map(i=>{
     const v=vehicles.find(x=>x.id===i.vehicleId),d=D[v?.driverId];
-    if(!i.clip) return `<div class="clip"><b>${esc(v?.plateNumber)} · ${INC[i.kind]}</b><br>This vehicle has no dashcam. Take the driver's statement instead.</div>`;
-    const skew=v.dashcam.clockOffsetSec?` <span class="meta">(real time ${hm(i.clip.from)}–${hm(i.clip.to)}; camera clock is ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'})</span>`:'';
-    return `<div class="clip"><b>${esc(v?.plateNumber)} · ${esc(d?.fullName)} · ${INC[i.kind]}</b>${i.note?`<br>${esc(i.note)}`:''}<br>Ask the driver to save the <b>${i.clip.cameras.join(' and ')}</b> camera clip showing<br><strong>${hm(i.clip.cameraFrom)} to ${hm(i.clip.cameraTo)}</strong> on the mirror screen.${skew}<br><span class="no">Save it before ${dayhm(i.clip.pullBefore)}</span>: the SD card records over old video after ${v.dashcam.loopDays} days.</div>`;
-  }).join(''):'<p class="empty">No incidents flagged.</p>';
+    const top=`<div class="chead"><span class="tile">${ic('cam')}</span><div class="grow"><b>${esc(INC[i.kind])} · ${esc(v?.plateNumber)}</b><small>${esc(d?.fullName)} · reported ${hm(i.reportedAt)}${i.note?' · '+esc(i.note):''}</small></div></div>`;
+    if(!i.clip) return `<div class="clip">${top}<span>This vehicle has no dashcam. Take the driver's written statement instead.</span></div>`;
+    const off=v.dashcam.clockOffsetSec;
+    return `<div class="clip">${top}<span>Ask ${esc(d?.fullName)} to save the <b>${i.clip.cameras.join(' and ')}</b> camera clip showing this time on the mirror screen:</span>
+    <span class="time num">${hm(i.clip.cameraFrom)} – ${hm(i.clip.cameraTo)}</span>
+    ${off?`<span>The mirror's clock is ${Math.abs(off/60)} min ${off>0?'fast':'slow'}, so this matches ${hm(i.clip.from)}–${hm(i.clip.to)} real time.</span>`:''}
+    <span class="due">Save before ${dayhm(i.clip.pullBefore)}: the SD card records over it after ${v.dashcam.loopDays} days.</span></div>`;
+  }).join(''):'<div class="empty">No incidents flagged.</div>';
+
+  renderSheet(trips,vehicles,D);
 }
-const openVeh=new Set(); let pendingKind=null;
-const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2600)};
+function renderSheet(trips,vehicles,D){
+  const t=assignFor&&trips.find(x=>x.id===assignFor&&x.status==='REQUESTED');
+  if(!t){$('#sheetHost').innerHTML='';return}
+  const p=info.get(t.id)||{};
+  const rows=vehicles.map(v=>({v,c:check(v,t,D)}));
+  const ready=rows.filter(r=>r.c.ok).sort((a,b)=>(b.v.mode===t.mode)-(a.v.mode===t.mode)),blocked=rows.filter(r=>!r.c.ok);
+  const opt=({v,c})=>{const d=D[v.driverId];return `<button class="vopt" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'}><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} · ${esc(v.plateNumber)}</b><small class="${c.ok?'ok':'no'}">${esc(c.why)}</small></span><span class="mode m-${v.mode}">${MODE[v.mode]}</span></button>`};
+  $('#sheetHost').innerHTML=`<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <h3 id="shT">Choose a vehicle</h3><p class="sub">${esc(p.label)} · ${esc(p.from)} → ${esc(p.to)} · ${peso(t.fare)}</p>
+  ${ready.length?`<div class="grp">CAN TAKE THIS JOB</div>${ready.map(opt).join('')}`:'<div class="empty">No vehicle can take this job right now.</div>'}
+  ${blocked.length?`<div class="grp">CAN'T TAKE IT</div>${blocked.map(opt).join('')}`:''}
+  <button class="ghost" data-close style="width:100%;justify-content:center;margin-top:6px">Close</button></div>`;
+  $('#sheetHost .vopt:not(:disabled)')?.focus();
+}
+const toast=t=>{$('#toastHost').innerHTML=`<div class="toast">${ic('check','sm')}${esc(t)}</div>`;clearTimeout(toast.h);toast.h=setTimeout(()=>$('#toastHost').innerHTML='',2600)};
 
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.closest('.board')){document.querySelectorAll('.board button').forEach(x=>x.setAttribute('aria-selected',x===b));['req','veh','trip'].forEach(c=>$('#'+c).hidden=c!==b.dataset.c);return}
+  const b=e.target.closest('button,.scrim');if(!b)return;
+  if(b.classList.contains('stat')){document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-selected',x===b));['req','veh','trip'].forEach(c=>$('#'+c).hidden=c!==b.dataset.c);return}
   try{
     if(b.id==='sim'){await addRequest();toast('New request waiting')}
-    else if(b.dataset.open){openAssign=b.dataset.open}
-    else if('close' in b.dataset){openAssign=null;openInc=null;pendingKind=null}
+    else if(b.dataset.open){assignFor=b.dataset.open}
+    else if('close' in b.dataset){assignFor=null;openInc=null;pendingKind=null}
     else if(b.dataset.assign){
-      const t=await K.repos.trips.get(b.dataset.assign),v=await K.repos.vehicles.get(b.dataset.v);
+      const t=await K.repos.trips.get(b.dataset.assign),v=await K.repos.vehicles.get(b.dataset.v),d=await K.repos.drivers.get(v.driverId);
       if(v.mode!==t.mode) await K.dispatch.changeMode(v.id,t.mode,'coop');
-      await K.dispatch.assign(t.id,v.id,'coop');openAssign=null;toast(`Sent to ${v.plateNumber}`);
+      await K.dispatch.assign(t.id,v.id,'coop');assignFor=null;newest=null;toast(`Sent to ${d.fullName} · ${v.plateNumber}`);
     }
     else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Trip done':b.dataset.adv==='STARTED'?'Picked up':'Trip cancelled')}
-    else if(b.dataset.inc){openInc=b.dataset.inc;pendingKind=null}
-    else if(b.dataset.kind){pendingKind=b.dataset.kind}
+    else if(b.dataset.inc){openInc=openInc===b.dataset.inc?null:b.dataset.inc;pendingKind=null}
+    else if(b.dataset.kind){pendingKind=b.dataset.kind;const note=$('#incNote')?.value;await render();if(note&&$('#incNote'))$('#incNote').value=note;return}
     else if(b.dataset.saveinc){const t=await K.repos.trips.get(b.dataset.saveinc);await K.dispatch.reportIncident(t.vehicleId,'coop',{kind:pendingKind,note:$('#incNote')?.value.trim()||'',tripId:t.id},ME);openInc=null;pendingKind=null;toast('Clip request saved')}
-    else if(b.dataset.occ){e.preventDefault();const v=await K.repos.vehicles.get(b.dataset.id);await K.dispatch.updateStatus(v.id,'coop',{occupancy:Math.min(v.capacity,Math.max(0,v.occupancy+ +b.dataset.occ))})}
-    else if(b.dataset.route){e.preventDefault();const v=await K.repos.vehicles.get(b.dataset.route);await K.dispatch.updateStatus(v.id,'coop',{onPuvRoute:!v.onPuvRoute})}
+    else if(b.dataset.occ){const v=await K.repos.vehicles.get(b.dataset.id);await K.dispatch.updateStatus(v.id,'coop',{occupancy:Math.min(v.capacity,Math.max(0,v.occupancy+ +b.dataset.occ))})}
+    else if(b.dataset.route){const v=await K.repos.vehicles.get(b.dataset.route);await K.dispatch.updateStatus(v.id,'coop',{onPuvRoute:!v.onPuvRoute})}
     else return;
   }catch(err){toast(WHY[err.code]||err.message)}
   render();
 });
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&assignFor){assignFor=null;render()}});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.veh){d.open?openVeh.add(d.dataset.veh):openVeh.delete(d.dataset.veh)}},true);
 const tick=()=>$('#clock').textContent=new Date().toLocaleString('en-PH',{...TZ,weekday:'short',hour:'numeric',minute:'2-digit'});
 tick();setInterval(tick,30000);
@@ -207,7 +327,6 @@ tick();setInterval(tick,30000);
 Kafa.boot().then(async k=>{
   K={...Kafa,...k};
   for(let i=0;i<3;i++) await addRequest();
-  // one job already out, so the "On a trip" column isn't empty
   const t=await addRequest(); await K.dispatch.assign(t.id,'v0','coop'); await K.dispatch.advance(t.id,'STARTED','coop');
   newest=null; render();
 }).catch(err=>{document.querySelector('.cols').textContent='The demo could not start: '+err.message});
