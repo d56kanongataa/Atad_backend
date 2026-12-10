@@ -49,6 +49,36 @@ export interface Vehicle {
   puvRouteId: string | null;
   activeTripId: string | null;
   location: GeoPoint | null;
+  /** Rear-view-mirror dashcam (common on PH shuttles/vans). Records to SD card; no live feed assumed. */
+  dashcam: Dashcam | null;
+}
+
+export interface Dashcam {
+  front: boolean;
+  rear: boolean;
+  /** Seconds the camera clock runs ahead (+) or behind (-) real time, measured by the TSC. */
+  clockOffsetSec: number;
+  /** Days before the SD card loops over old footage. */
+  loopDays: number;
+}
+
+export type IncidentKind = 'PASSENGER_DISPUTE' | 'ACCIDENT' | 'DAMAGE' | 'OTHER';
+
+/**
+ * A dispatcher's request to keep a dashcam clip. Footage stays on the vehicle's
+ * SD card; we only record which window to pull before the card loops over it.
+ * Footage is personal data (faces, plates): TSC-only, never in SUTRI+ or platform APIs.
+ */
+export interface Incident {
+  id: string;
+  tripId: string | null;
+  vehicleId: string;
+  kind: IncidentKind;
+  note: string;
+  reportedBy: string;
+  reportedAt: string;
+  /** Real-time window, and the same window as the dashcam's own clock shows it. */
+  clip: { from: string; to: string; cameraFrom: string; cameraTo: string; cameras: ('front' | 'rear')[]; pullBefore: string } | null;
 }
 
 export const TRIP_STATUSES = ['REQUESTED', 'ASSIGNED', 'STARTED', 'COMPLETED', 'CANCELLED'] as const;

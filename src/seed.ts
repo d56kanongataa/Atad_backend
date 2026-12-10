@@ -10,7 +10,7 @@ export async function seedDemo(repos: Repositories): Promise<void> {
   });
   await repos.vehicles.save({
     id: 'veh-demo', cooperativeId: 'coop-demo', plateNumber: 'DEM 0001', driverId: 'drv-demo', mode: 'MODE_PUV',
-    occupancy: 0, capacity: 16, onPuvRoute: true, puvRouteId: 'route-demo', activeTripId: null, location: null,
+    occupancy: 0, capacity: 16, onPuvRoute: true, puvRouteId: 'route-demo', activeTripId: null, location: null, dashcam: { front: true, rear: true, clockOffsetSec: 0, loopDays: 3 },
   });
   await repos.restaurants.save({ id: 'rest-demo', name: 'Kusina ni Aling Nena', aliases: ['aling nena'], menuStatus: 'approved', fulfillmentChannel: 'internal' });
   await repos.menu.publish('rest-demo', [
