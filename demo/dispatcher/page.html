@@ -90,6 +90,13 @@ button{cursor:pointer}
 .m-MODE_DELIVERY{background:var(--red-50);color:var(--red)}
 .av{width:40px;height:40px;border-radius:50%;background:var(--cyan-50);color:var(--cyan-ink);display:grid;place-items:center;font-weight:900;flex:none}
 .ok{color:var(--green)}.no{color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;border-radius:20px;padding:5px 11px;white-space:nowrap}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.b-ready{background:var(--green-50);color:var(--green)}
+.b-switch{background:var(--cyan-50);color:var(--cyan-ink)}
+.b-busy{background:var(--navy-50);color:var(--navy)}
+.b-stop{background:var(--red-50);color:var(--red-ink)}
+.b-off{background:#EEF2F5;color:var(--muted)}
 .st{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
 
 /* vehicles */
@@ -104,7 +111,7 @@ button{cursor:pointer}
 .vbody{padding:0 14px 14px 64px;font-size:13.5px;color:var(--ink-2);display:grid;gap:10px}
 .sim{background:var(--paper);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
 .sim b{font-size:12px;color:var(--muted);font-weight:800}
-.step{display:flex;align-items:center;gap:10px}
+.step{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .step button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);background:#fff;font-size:20px;font-weight:800;line-height:1}
 .sw{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:none;padding:0;width:100%;min-height:40px;text-align:left;font-weight:700}
 .sw i{width:46px;height:28px;border-radius:14px;background:#C9D6E0;position:relative;flex:none;transition:background .2s}
@@ -139,14 +146,15 @@ input[type=text]{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid 
 .sheet::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
 .sheet h3{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
 .sheet .sub{color:var(--muted);font-size:14px;margin:2px 0 12px}
-.grp{font-size:12px;font-weight:800;color:var(--muted);margin:14px 0 6px}
+.grp{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--ink);margin:16px 0 8px}.grp i{font-style:normal;font-size:12px;background:var(--paper);border-radius:10px;padding:1px 8px;color:var(--ink-2)}
 .vopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--border);background:#fff;border-radius:14px;padding:10px 12px;min-height:64px;margin-bottom:8px}
 .vopt:not(:disabled):active{border-color:var(--cyan);background:var(--cyan-50)}
-.vopt:disabled{cursor:default;background:var(--paper);border-color:transparent}
+.vopt:disabled{cursor:default;background:#fff;border-color:var(--line);opacity:.78}
 .vopt:disabled .av{background:#fff;color:var(--muted)}
 .vopt .grow{flex:1}
 .vopt b{display:block;font-weight:800}
-.vopt small{display:block;font-size:13px}
+.vopt small{display:block;font-size:13px;color:var(--muted)}
+.vopt .badge{font-size:14px;padding:7px 12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:#fff;font-weight:700;border-radius:22px;padding:11px 18px;display:flex;gap:8px;align-items:center;max-width:92vw;animation:up .25s var(--ease)}
 .foot{margin-top:22px;color:var(--muted);font-size:12.5px;text-align:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -174,11 +182,11 @@ input[type=text]{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid 
 <button class="stat" role="tab" data-c="trip" aria-selected="false"><b class="num" id="nTrip">0</b><span><i class="dot"></i>On a trip</span></button>
 </div>
 <div class="cols">
-<section class="col" id="req"><h2>Waiting for a vehicle</h2><div class="stack" id="reqList"></div></section>
-<section class="col" id="veh" hidden><h2>Fleet <span class="cnt" id="nVeh"></span></h2><div class="vlist" id="vehList"></div></section>
-<section class="col" id="trip" hidden><h2>On a trip</h2><div class="stack" id="tripList"></div><h2 style="margin-top:20px">Dashcam clips to save</h2><div class="stack" id="incList"></div></section>
+<section class="col" id="req"><h2>Waiting</h2><div class="stack" id="reqList"></div></section>
+<section class="col" id="veh" hidden><h2>Drivers <span class="cnt" id="nVeh"></span></h2><div class="vlist" id="vehList"></div></section>
+<section class="col" id="trip" hidden><h2>On a trip</h2><div class="stack" id="tripList"></div><h2 style="margin-top:20px">Clips to save</h2><div class="stack" id="incList"></div></section>
 </div>
-<p class="foot">Demo with a fictional fleet and placeholder fares. Dashcam video stays on each mirror's SD card; the board only says which clip to save.</p>
+<p class="foot">Demo · sample drivers and fares. Video stays on each mirror's SD card.</p>
 </div>
 <div id="sheetHost"></div>
 <div id="toastHost" role="status"></div>
@@ -193,9 +201,12 @@ const peso=c=>'₱'+Math.round(c/100).toLocaleString('en-PH');
 const TZ={timeZone:'Asia/Manila'};
 const hm=d=>new Date(d).toLocaleTimeString('en-PH',{...TZ,hour:'numeric',minute:'2-digit'});
 const dayhm=d=>new Date(d).toLocaleString('en-PH',{...TZ,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const MODE={MODE_PUV:'PUV route',MODE_RIDE_HAILING:'Ride',MODE_DELIVERY:'Delivery'};
-const WHY={DELIVERY_REQUIRES_OFF_ROUTE:'Still on its PUV route',DELIVERY_REQUIRES_EMPTY_VEHICLE:'Has passengers aboard',PUV_PASSENGERS_ABOARD:'PUV passengers still aboard',DRIVER_NOT_LIVE:'Driver not yet cleared by LTFRB',MODE_DISABLED_BY_TSC:'Mode turned off by the cooperative',TRIP_IN_PROGRESS:'Busy on a trip'};
-const INC={PASSENGER_DISPUTE:'Passenger dispute',ACCIDENT:'Accident',DAMAGE:'Damage',OTHER:'Other'};
+const MODE={MODE_PUV:'PUV',MODE_RIDE_HAILING:'Ride',MODE_DELIVERY:'Delivery'};
+// Shortest clear status words. tone picks the badge colour.
+const WHY={DELIVERY_REQUIRES_OFF_ROUTE:['On route','stop'],DELIVERY_REQUIRES_EMPTY_VEHICLE:['Has riders','stop'],PUV_PASSENGERS_ABOARD:['Has riders','stop'],DRIVER_NOT_LIVE:['Not cleared','off'],MODE_DISABLED_BY_TSC:['Mode off','off'],TRIP_IN_PROGRESS:['Busy','busy']};
+const badge=([l,t])=>`<span class="badge b-${t}">${esc(l)}</span>`;
+const why=err=>(WHY[err.code]||[err.message])[0];
+const INC={PASSENGER_DISPUTE:'Dispute',ACCIDENT:'Accident',DAMAGE:'Damage',OTHER:'Other'};
 const initials=n=>String(n||'?').slice(0,2).toUpperCase();
 const ME='dispatcher-demo';
 let K,coop,assignFor=null,openInc=null,pendingKind=null,newest=null;
@@ -203,10 +214,10 @@ const openVeh=new Set(),info=new Map();
 
 const PRESETS=[
  {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',km:4.2,min:14,what:'2 passengers'},
- {mode:'MODE_DELIVERY',type:'food',label:'Food order',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2× Chicken Inasal, 1× Halo-Halo'},
- {mode:'MODE_DELIVERY',type:'parcel',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Sack of rice, 2 boxes · 18 kg'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2 Chicken Inasal, 1 Halo-Halo'},
+ {mode:'MODE_DELIVERY',type:'parcel',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Rice sack, 2 boxes · 18 kg'},
  {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',km:9,min:25,what:'Senior + 1'},
- {mode:'MODE_DELIVERY',type:'food',label:'Food order',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1× Pork Sisig'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1 Pork Sisig'},
 ];
 let pi=0;
 async function addRequest(){
@@ -221,11 +232,11 @@ async function load(){
 }
 function check(v,trip,D){
   const d=D[v.driverId];
-  if(!d?.isLive) return {ok:false,why:WHY.DRIVER_NOT_LIVE};
-  if(v.activeTripId) return {ok:false,why:WHY.TRIP_IN_PROGRESS};
-  if(v.mode===trip.mode) return {ok:true,why:'Ready now'};
+  if(!d?.isLive) return {ok:false,s:WHY.DRIVER_NOT_LIVE};
+  if(v.activeTripId) return {ok:false,s:WHY.TRIP_IN_PROGRESS};
+  if(v.mode===trip.mode) return {ok:true,s:['Ready','ready']};
   const r=K.canTransition(v,trip.mode,coop,d);
-  return r.ok?{ok:true,why:`Ready · switches to ${MODE[trip.mode]}`}:{ok:false,why:WHY[r.error]||r.message};
+  return r.ok?{ok:true,s:['Ready','ready'],note:`Switches to ${MODE[trip.mode]}`}:{ok:false,s:WHY[r.error]||[r.message,'off']};
 }
 const head=(t,right)=>{const p=info.get(t.id)||{};return `<div class="chead"><span class="tile t-${p.type}">${ic(p.type)}</span><div class="grow"><b>${esc(p.label)}</b><small>${esc(p.what||'')}</small></div>${right}</div>`};
 const route=t=>{const p=info.get(t.id)||{};return `<div class="route"><div>${esc(p.from)}</div><div class="to">${esc(p.to)}</div></div>`};
@@ -240,44 +251,44 @@ async function render(){
   $('#reqList').innerHTML=waiting.length?waiting.map(t=>{
     const mins=Math.max(0,Math.round((Date.now()-new Date(t.requestedAt))/60000));
     return `<article class="card ${newest===t.id?'new':''}">${head(t,`<span class="fare num">${peso(t.fare)}</span>`)}${route(t)}
-    <div class="chips"><span class="chip">${t.distanceKm} km</span><span class="chip">${ic('clock','sm')}Waiting ${mins} min</span></div>
-    <button class="cta" data-open="${esc(t.id)}">${ic('send')}Assign a vehicle</button></article>`;
-  }).join(''):'<div class="empty">Nothing waiting right now.<br>Tap <b>New</b> to simulate a request.</div>';
+    <div class="chips"><span class="chip">${t.distanceKm} km</span><span class="chip">${ic('clock','sm')}${mins} min</span></div>
+    <button class="cta" data-open="${esc(t.id)}">${ic('send')}Assign</button></article>`;
+  }).join(''):'<div class="empty">No jobs waiting.<br>Tap <b>New</b> to add one.</div>';
 
   $('#vehList').innerHTML=vehicles.map(v=>{
     const d=D[v.driverId],busy=v.activeTripId;
-    const st=!d?.isLive?`<span class="st no">${ic('x','sm')}Not cleared by LTFRB</span>`:busy?`<span class="st" style="color:var(--navy)">${ic('ride','sm')}On a trip</span>`:`<span class="st ok">${ic('check','sm')}Free</span>`;
-    const cam=v.dashcam?`${[v.dashcam.front&&'Front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')} mirror dashcam${v.dashcam.clockOffsetSec?` · clock ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'}`:''}`:'No dashcam';
-    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} <span class="mode m-${v.mode}">${MODE[v.mode]}</span></b><small>${esc(v.plateNumber)} · ${v.occupancy}/${v.capacity} aboard · ${v.onPuvRoute?'on route':'off route'}</small>${st}</span></summary>
+    const st=badge(!d?.isLive?WHY.DRIVER_NOT_LIVE:busy?WHY.TRIP_IN_PROGRESS:['Free','ready']);
+    const cam=v.dashcam?`Dashcam: ${[v.dashcam.front&&'front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')}${v.dashcam.clockOffsetSec?` · clock ${v.dashcam.clockOffsetSec>0?'+':'−'}${Math.abs(v.dashcam.clockOffsetSec/60)} min`:''}`:'No dashcam';
+    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} <span class="mode m-${v.mode}">${MODE[v.mode]}</span></b><small>${esc(v.plateNumber)} · ${v.occupancy}/${v.capacity} riders · ${v.onPuvRoute?'on route':'off route'}</small></span>${st}</summary>
     <div class="vbody"><span class="st" style="color:var(--ink-2)">${ic('cam','sm')}${esc(cam)}</span>
-    <div class="sim"><b>DRIVER'S APP REPORTS (demo controls)</b>
-    <div class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One fewer aboard">−</button><span class="num"><b style="color:var(--ink);font-size:15px">${v.occupancy}</b> aboard</span><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more aboard">+</button></div>
-    <button class="sw" role="switch" aria-checked="${v.onPuvRoute}" data-route="${esc(v.id)}">On its PUV route<i></i></button></div></div></details>`;
+    <div class="sim"><b>DRIVER APP (DEMO)</b>
+    <div class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One less rider">−</button><span class="num"><b style="color:var(--ink);font-size:15px">${v.occupancy}</b> riders</span><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more rider">+</button></div>
+    <button class="sw" role="switch" aria-checked="${v.onPuvRoute}" data-route="${esc(v.id)}">On route<i></i></button></div></div></details>`;
   }).join('');
 
   $('#tripList').innerHTML=active.length?active.map(t=>{
     const v=vehicles.find(x=>x.id===t.vehicleId),d=D[v?.driverId],started=t.status==='STARTED';
     const inc=openInc===t.id?`<div class="incbox"><b>What happened?</b><div class="kinds">${Object.entries(INC).map(([k,l])=>`<button class="pick" data-kind="${k}" aria-pressed="${pendingKind===k}">${l}</button>`).join('')}</div>
-      <input type="text" id="incNote" maxlength="200" placeholder="Short note (optional)" aria-label="Note">
-      <div class="row"><button class="cta" style="margin:0" data-saveinc="${esc(t.id)}" ${pendingKind?'':'disabled'}>${ic('cam')}Save dashcam clip</button><button class="ghost" data-close>Cancel</button></div></div>`:'';
+      <input type="text" id="incNote" maxlength="200" placeholder="Note (optional)" aria-label="Note">
+      <div class="row"><button class="cta" style="margin:0" data-saveinc="${esc(t.id)}" ${pendingKind?'':'disabled'}>${ic('cam')}Save clip</button><button class="ghost" data-close>Cancel</button></div></div>`:'';
     return `<article class="card">${head(t,`<span class="fare num">${peso(t.fare)}</span>`)}
     <div class="chead" style="margin-top:12px"><span class="av">${esc(initials(d?.fullName))}</span><div class="grow"><b style="font-size:15px">${esc(d?.fullName)}</b><small>${esc(v?.plateNumber)} · <span class="mode m-${v?.mode}">${MODE[v?.mode]}</span></small></div></div>
     ${route(t)}
     <div class="prog"><span class="on">Assigned</span><span class="${started?'on':''}">Picked up</span><span>Done</span></div>
-    <div class="row" style="margin-top:12px">${started?`<button class="cta cyan" style="margin:0" data-adv="COMPLETED" data-t="${esc(t.id)}">${ic('check')}Mark done</button>`:`<button class="cta cyan" style="margin:0" data-adv="STARTED" data-t="${esc(t.id)}">${ic('check')}Picked up</button><button class="ghost" data-adv="CANCELLED" data-t="${esc(t.id)}">Cancel</button>`}
+    <div class="row" style="margin-top:12px">${started?`<button class="cta cyan" style="margin:0" data-adv="COMPLETED" data-t="${esc(t.id)}">${ic('check')}Done</button>`:`<button class="cta cyan" style="margin:0" data-adv="STARTED" data-t="${esc(t.id)}">${ic('check')}Picked up</button><button class="ghost" data-adv="CANCELLED" data-t="${esc(t.id)}">Cancel</button>`}
     <button class="ghost" data-inc="${esc(t.id)}" aria-label="Report incident">${ic('cam','sm')}Incident</button></div>${inc}</article>`;
-  }).join(''):'<div class="empty">No vehicles out on a job.</div>';
+  }).join(''):'<div class="empty">No trips now.</div>';
 
   $('#incList').innerHTML=incidents.length?incidents.slice().reverse().map(i=>{
     const v=vehicles.find(x=>x.id===i.vehicleId),d=D[v?.driverId];
-    const top=`<div class="chead"><span class="tile">${ic('cam')}</span><div class="grow"><b>${esc(INC[i.kind])} · ${esc(v?.plateNumber)}</b><small>${esc(d?.fullName)} · reported ${hm(i.reportedAt)}${i.note?' · '+esc(i.note):''}</small></div></div>`;
-    if(!i.clip) return `<div class="clip">${top}<span>This vehicle has no dashcam. Take the driver's written statement instead.</span></div>`;
+    const top=`<div class="chead"><span class="tile">${ic('cam')}</span><div class="grow"><b>${esc(INC[i.kind])} · ${esc(d?.fullName)}</b><small>${esc(v?.plateNumber)} · ${hm(i.reportedAt)}${i.note?' · '+esc(i.note):''}</small></div></div>`;
+    if(!i.clip) return `<div class="clip">${top}<span>No dashcam. Get the driver's written statement.</span></div>`;
     const off=v.dashcam.clockOffsetSec;
-    return `<div class="clip">${top}<span>Ask ${esc(d?.fullName)} to save the <b>${i.clip.cameras.join(' and ')}</b> camera clip showing this time on the mirror screen:</span>
+    return `<div class="clip">${top}<span>Save ${i.clip.cameras.join(' + ')} clip, mirror time:</span>
     <span class="time num">${hm(i.clip.cameraFrom)} – ${hm(i.clip.cameraTo)}</span>
-    ${off?`<span>The mirror's clock is ${Math.abs(off/60)} min ${off>0?'fast':'slow'}, so this matches ${hm(i.clip.from)}–${hm(i.clip.to)} real time.</span>`:''}
-    <span class="due">Save before ${dayhm(i.clip.pullBefore)}: the SD card records over it after ${v.dashcam.loopDays} days.</span></div>`;
-  }).join(''):'<div class="empty">No incidents flagged.</div>';
+    ${off?`<span>Mirror clock ${off>0?'+':'−'}${Math.abs(off/60)} min (real ${hm(i.clip.from)}–${hm(i.clip.to)})</span>`:''}
+    <span class="due">Save before ${dayhm(i.clip.pullBefore)}</span></div>`;
+  }).join(''):'<div class="empty">No clips to save.</div>';
 
   renderSheet(trips,vehicles,D);
 }
@@ -287,11 +298,11 @@ function renderSheet(trips,vehicles,D){
   const p=info.get(t.id)||{};
   const rows=vehicles.map(v=>({v,c:check(v,t,D)}));
   const ready=rows.filter(r=>r.c.ok).sort((a,b)=>(b.v.mode===t.mode)-(a.v.mode===t.mode)),blocked=rows.filter(r=>!r.c.ok);
-  const opt=({v,c})=>{const d=D[v.driverId];return `<button class="vopt" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'}><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} · ${esc(v.plateNumber)}</b><small class="${c.ok?'ok':'no'}">${esc(c.why)}</small></span><span class="mode m-${v.mode}">${MODE[v.mode]}</span></button>`};
+  const opt=({v,c})=>{const d=D[v.driverId];return `<button class="vopt" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'} aria-label="${esc(d?.fullName)}, ${esc(c.s[0])}"><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)}</b><small>${esc(v.plateNumber)} · ${MODE[v.mode]}${c.note?` → <b style="display:inline;color:var(--cyan-ink)">${MODE[t.mode]}</b>`:''}</small></span>${badge(c.s)}</button>`};
   $('#sheetHost').innerHTML=`<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
-  <h3 id="shT">Choose a vehicle</h3><p class="sub">${esc(p.label)} · ${esc(p.from)} → ${esc(p.to)} · ${peso(t.fare)}</p>
-  ${ready.length?`<div class="grp">CAN TAKE THIS JOB</div>${ready.map(opt).join('')}`:'<div class="empty">No vehicle can take this job right now.</div>'}
-  ${blocked.length?`<div class="grp">CAN'T TAKE IT</div>${blocked.map(opt).join('')}`:''}
+  <h3 id="shT">Pick a driver</h3><p class="sub">${esc(p.label)} · ${t.distanceKm} km · ${peso(t.fare)}</p>
+  ${ready.length?`<div class="grp">Ready <i>${ready.length}</i></div>${ready.map(opt).join('')}`:'<div class="empty">No driver is ready.</div>'}
+  ${blocked.length?`<div class="grp">Not ready <i>${blocked.length}</i></div>${blocked.map(opt).join('')}`:''}
   <button class="ghost" data-close style="width:100%;justify-content:center;margin-top:6px">Close</button></div>`;
   $('#sheetHost .vopt:not(:disabled)')?.focus();
 }
@@ -301,22 +312,22 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,.scrim');if(!b)return;
   if(b.classList.contains('stat')){document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-selected',x===b));['req','veh','trip'].forEach(c=>$('#'+c).hidden=c!==b.dataset.c);return}
   try{
-    if(b.id==='sim'){await addRequest();toast('New request waiting')}
+    if(b.id==='sim'){await addRequest();toast('New job')}
     else if(b.dataset.open){assignFor=b.dataset.open}
     else if('close' in b.dataset){assignFor=null;openInc=null;pendingKind=null}
     else if(b.dataset.assign){
       const t=await K.repos.trips.get(b.dataset.assign),v=await K.repos.vehicles.get(b.dataset.v),d=await K.repos.drivers.get(v.driverId);
       if(v.mode!==t.mode) await K.dispatch.changeMode(v.id,t.mode,'coop');
-      await K.dispatch.assign(t.id,v.id,'coop');assignFor=null;newest=null;toast(`Sent to ${d.fullName} · ${v.plateNumber}`);
+      await K.dispatch.assign(t.id,v.id,'coop');assignFor=null;newest=null;toast(`Sent to ${d.fullName}`);
     }
-    else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Trip done':b.dataset.adv==='STARTED'?'Picked up':'Trip cancelled')}
+    else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Done':b.dataset.adv==='STARTED'?'Picked up':'Cancelled')}
     else if(b.dataset.inc){openInc=openInc===b.dataset.inc?null:b.dataset.inc;pendingKind=null}
     else if(b.dataset.kind){pendingKind=b.dataset.kind;const note=$('#incNote')?.value;await render();if(note&&$('#incNote'))$('#incNote').value=note;return}
-    else if(b.dataset.saveinc){const t=await K.repos.trips.get(b.dataset.saveinc);await K.dispatch.reportIncident(t.vehicleId,'coop',{kind:pendingKind,note:$('#incNote')?.value.trim()||'',tripId:t.id},ME);openInc=null;pendingKind=null;toast('Clip request saved')}
+    else if(b.dataset.saveinc){const t=await K.repos.trips.get(b.dataset.saveinc);await K.dispatch.reportIncident(t.vehicleId,'coop',{kind:pendingKind,note:$('#incNote')?.value.trim()||'',tripId:t.id},ME);openInc=null;pendingKind=null;toast('Clip saved')}
     else if(b.dataset.occ){const v=await K.repos.vehicles.get(b.dataset.id);await K.dispatch.updateStatus(v.id,'coop',{occupancy:Math.min(v.capacity,Math.max(0,v.occupancy+ +b.dataset.occ))})}
     else if(b.dataset.route){const v=await K.repos.vehicles.get(b.dataset.route);await K.dispatch.updateStatus(v.id,'coop',{onPuvRoute:!v.onPuvRoute})}
     else return;
-  }catch(err){toast(WHY[err.code]||err.message)}
+  }catch(err){toast(why(err))}
   render();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&assignFor){assignFor=null;render()}});
