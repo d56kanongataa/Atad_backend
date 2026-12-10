@@ -1,0 +1,242 @@
+// Kafa Phase 2A: PostgreSQL schema. Money in integer centavos.
+// Connection URL comes from prisma.config.ts (Prisma 7).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Mode {
+  MODE_PUV
+  MODE_RIDE_HAILING
+  MODE_DELIVERY
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum TripStatus {
+  REQUESTED
+  ASSIGNED
+  STARTED
+  COMPLETED
+  CANCELLED
+}
+
+enum MenuStatus {
+  draft
+  approved
+  rejected
+}
+
+enum RestaurantMenuStatus {
+  none
+  preparing
+  approved
+}
+
+enum FulfillmentChannel {
+  internal
+  grab
+  lalamove
+  atad
+}
+
+// ---------- Cooperatives, drivers, vehicles, trips ----------
+
+model Cooperative {
+  id           String    @id @default(uuid())
+  name         String
+  enabledModes Mode[]
+  drivers      Driver[]
+  vehicles     Vehicle[]
+  createdAt    DateTime  @default(now())
+}
+
+/// Contains PII. Only the owning TSC may read it; never exposed to commercial platforms.
+model Driver {
+  id                         String      @id @default(uuid())
+  cooperativeId              String
+  cooperative                Cooperative @relation(fields: [cooperativeId], references: [id])
+  fullName                   String
+  mobile                     String
+  licenseNumber              String
+  kycStatus                  KycStatus   @default(PENDING)
+  franchiseNumber            String
+  provisionalAuthorityNumber String
+  provisionalAuthorityExpiry DateTime    @db.Date
+  ltfrbReferenceId           String?     @unique
+  kycCheckedAt               DateTime?
+  kycRejectionReason         String?
+  isLive                     Boolean     @default(false)
+  vehicles                   Vehicle[]
+  createdAt                  DateTime    @default(now())
+
+  @@index([cooperativeId])
+}
+
+model Vehicle {
+  id            String      @id @default(uuid())
+  cooperativeId String
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+  plateNumber   String      @unique
+  driverId      String?
+  driver        Driver?     @relation(fields: [driverId], references: [id])
+  mode          Mode        @default(MODE_PUV)
+  occupancy     Int         @default(0)
+  capacity      Int
+  onPuvRoute    Boolean     @default(false)
+  puvRouteId    String?
+  activeTripId  String?     @unique
+  lat           Float?
+  lng           Float?
+  trips         Trip[]
+
+  @@index([cooperativeId, mode])
+}
+
+model Trip {
+  id             String     @id @default(uuid())
+  mode           Mode
+  status         TripStatus @default(REQUESTED)
+  vehicleId      String?
+  vehicle        Vehicle?   @relation(fields: [vehicleId], references: [id])
+  sourcePlatform String
+  pickupLat      Float
+  pickupLng      Float
+  dropoffLat     Float
+  dropoffLng     Float
+  distanceKm     Float
+  durationMin    Float
+  fareCentavos   Int
+  cargoWeightKg  Float?
+  cargoDesc      String?
+  requestedAt    DateTime   @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+
+  @@index([status, completedAt])
+  @@index([vehicleId])
+}
+
+// ---------- Menu graph ----------
+
+model Restaurant {
+  id                 String                @id @default(uuid())
+  name               String
+  aliases            String[]
+  menuStatus         RestaurantMenuStatus  @default(none)
+  fulfillmentChannel FulfillmentChannel    @default(internal)
+  items              MenuItem[]
+  drafts             MenuDraft[]
+  prepTasks          MenuPreparationTask[]
+}
+
+/// Orderable graph. Rows exist only for approved menus.
+model MenuItem {
+  id           String             @id @default(uuid())
+  restaurantId String
+  restaurant   Restaurant         @relation(fields: [restaurantId], references: [id])
+  name         String
+  aliases      String[]
+  available    Boolean            @default(true)
+  price        Price?
+  calorieInfo  CalorieInfo?
+  allergens    MenuItemAllergen[]
+  modifiers    Modifier[]
+  approvedFrom String? // MenuDraft id that published this item
+
+  @@index([restaurantId])
+}
+
+model Price {
+  menuItemId String   @id
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  centavos   Int
+  currency   String   @default("PHP")
+  verifiedBy String
+  verifiedAt DateTime
+}
+
+model CalorieInfo {
+  menuItemId String   @id
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  kcal       Int
+  source     String // e.g. "merchant", "reviewer-estimate"
+}
+
+model Allergen {
+  code  String             @id // e.g. PEANUT, EGG, MILK
+  label String
+  items MenuItemAllergen[]
+}
+
+model MenuItemAllergen {
+  menuItemId   String
+  menuItem     MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  allergenCode String
+  allergen     Allergen @relation(fields: [allergenCode], references: [code])
+
+  @@id([menuItemId, allergenCode])
+}
+
+model Modifier {
+  id         String   @id @default(uuid())
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  name       String
+  aliases    String[]
+  priceDelta Int      @default(0)
+}
+
+/// Output of the background agent. Never orderable; a reviewer approves it into MenuItem rows.
+model MenuDraft {
+  id                  String     @id @default(uuid())
+  restaurantId        String
+  restaurant          Restaurant @relation(fields: [restaurantId], references: [id])
+  status              MenuStatus @default(draft)
+  sourceKind          String // image | url
+  sourceRef           String
+  items               Json // DraftMenuItem[] with per-field confidence
+  overallConfidence   Float
+  requiresHumanReview Boolean
+  reviewReasons       String[]
+  reviewedBy          String?
+  reviewedAt          DateTime?
+  createdAt           DateTime   @default(now())
+
+  @@index([status])
+}
+
+model MenuPreparationTask {
+  id             String      @id @default(uuid())
+  restaurantId   String?
+  restaurant     Restaurant? @relation(fields: [restaurantId], references: [id])
+  restaurantName String?
+  reason         String
+  requestedItems String[]
+  createdAt      DateTime    @default(now())
+}
+
+model OrderDraft {
+  id                 String              @id @default(uuid())
+  restaurantId       String
+  status             String // awaiting_confirmation | submitted
+  lines              Json
+  subtotalCentavos   Int
+  address            String
+  allergyNote        String?
+  createdBy          String
+  fulfillmentChannel FulfillmentChannel?
+  fulfillmentRef     String?
+  createdAt          DateTime            @default(now())
+
+  @@index([createdBy])
+}

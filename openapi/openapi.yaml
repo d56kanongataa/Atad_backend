@@ -1,0 +1,479 @@
+openapi: 3.0.3
+info:
+  title: Kafa Open API Gateway (Phase 2A MVP)
+  version: 0.1.0
+  description: |
+    Neutral interoperability layer and tri-modal dispatch engine for Philippine TSCs.
+    Money is integer centavos (PHP x 100). All endpoints except /health and the LTFRB
+    webhook need a Bearer JWT (HS256, iss=kafa-gateway, aud=kafa-api) with a `role`
+    claim, plus `coop` for tsc_admin and driver.
+
+    Roles: platform (commercial integrators, no driver PII), regulator (DOTr, UN ESCAP),
+    tsc_admin, driver, reviewer (menu verification).
+servers:
+  - url: http://localhost:3000
+security:
+  - bearer: []
+
+paths:
+  /health:
+    get:
+      security: []
+      summary: Liveness
+      responses: { '200': { description: OK } }
+
+  /v1/orders/free-text:
+    post:
+      summary: Turn free text into a validated order draft, or ask a question
+      description: |
+        Deterministic, rule-based extraction (no ML), matched only against the APPROVED
+        menu graph. Never places an order: a `matched` result is an order draft that
+        needs explicit confirmation via /v1/orders/{id}/confirm. No OCR or external
+        menu lookups happen on this path.
+      x-roles: [platform, tsc_admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeTextOrderRequest' }
+            examples:
+              english: { value: { text: 'I want 2 inasal with extra rice, deliver to 12 Rizal St', restaurant_id: 'rest-demo' } }
+              taglish: { value: { text: 'gusto ko ng dalawang sisig galing sa Aling Nena ihatid sa Brgy. San Jose po' } }
+      responses:
+        '200':
+          description: One of three outcomes, discriminated by `status`
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/FreeTextMatched'
+                  - $ref: '#/components/schemas/FreeTextNeedsClarification'
+                  - $ref: '#/components/schemas/FreeTextNeedsMenuPreparation'
+                discriminator:
+                  propertyName: status
+                  mapping:
+                    matched: '#/components/schemas/FreeTextMatched'
+                    needs_clarification: '#/components/schemas/FreeTextNeedsClarification'
+                    needs_menu_preparation: '#/components/schemas/FreeTextNeedsMenuPreparation'
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { description: restaurant_id not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /v1/orders/{id}/confirm:
+    post:
+      summary: Customer confirms the order draft; it is handed to a fulfillment adapter
+      x-roles: [platform, tsc_admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: { channel: { $ref: '#/components/schemas/FulfillmentChannel' } }
+      responses:
+        '200': { description: Submitted, content: { application/json: { schema: { $ref: '#/components/schemas/OrderDraft' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/trips:
+    post:
+      summary: Request a trip in any mode (frontend-agnostic)
+      x-roles: [platform, tsc_admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode, pickup, dropoff, distance_km, duration_min]
+              properties:
+                mode: { $ref: '#/components/schemas/Mode' }
+                pickup: { $ref: '#/components/schemas/GeoPoint' }
+                dropoff: { $ref: '#/components/schemas/GeoPoint' }
+                distance_km: { type: number, minimum: 0, maximum: 500 }
+                duration_min: { type: number, minimum: 0, maximum: 1440 }
+                concession: { type: string, enum: [NONE, STUDENT, SENIOR, PWD], description: '20% statutory discount, PUV only' }
+                surge: { type: number, minimum: 1, maximum: 5, description: 'Ride-hailing only; clamped to the TSC max' }
+                cargo:
+                  type: object
+                  description: Required for MODE_DELIVERY
+                  required: [weight_kg, description]
+                  properties: { weight_kg: { type: number, minimum: 0 }, description: { type: string, maxLength: 200 } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Trip' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /v1/trips/{id}/assign:
+    post:
+      summary: Assign a REQUESTED trip to an idle vehicle in the same mode
+      x-roles: [tsc_admin, driver]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [vehicle_id], properties: { vehicle_id: { type: string } } } } }
+      responses:
+        '200': { description: Assigned, content: { application/json: { schema: { $ref: '#/components/schemas/Trip' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/trips/{id}/status:
+    post:
+      summary: Advance the trip lifecycle (ASSIGNED->STARTED->COMPLETED, or CANCELLED before start)
+      x-roles: [tsc_admin, driver]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [STARTED, COMPLETED, CANCELLED] } } } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Trip' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/vehicles/{id}/mode:
+    post:
+      summary: Switch tri-modal mode
+      description: |
+        409 codes: SAME_MODE, MODE_DISABLED_BY_TSC, DRIVER_NOT_LIVE, TRIP_IN_PROGRESS,
+        PUV_PASSENGERS_ABOARD, DELIVERY_REQUIRES_EMPTY_VEHICLE, DELIVERY_REQUIRES_OFF_ROUTE.
+      x-roles: [tsc_admin, driver]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [mode], properties: { mode: { $ref: '#/components/schemas/Mode' } } } } }
+      responses:
+        '200': { description: Switched, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/vehicles/{id}/status:
+    patch:
+      summary: Driver-app telemetry (occupancy, on/off PUV route, location)
+      x-roles: [tsc_admin, driver]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                occupancy: { type: integer, minimum: 0 }
+                on_puv_route: { type: boolean }
+                location: { $ref: '#/components/schemas/GeoPoint' }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
+
+  /v1/drivers:
+    post:
+      summary: Start driver onboarding (LTFRB KYC); status starts PENDING
+      x-roles: [tsc_admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [full_name, mobile, license_number, franchise_number, provisional_authority_number, provisional_authority_expiry, plate_number]
+              properties:
+                full_name: { type: string }
+                mobile: { type: string, pattern: '^\+?[0-9]{10,13}$' }
+                license_number: { type: string }
+                franchise_number: { type: string }
+                provisional_authority_number: { type: string }
+                provisional_authority_expiry: { type: string, format: date }
+                plate_number: { type: string }
+      responses:
+        '201': { description: Created (PENDING) }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /v1/drivers/{id}:
+    get:
+      summary: Driver record with PII (owning TSC only)
+      x-roles: [tsc_admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Driver }, '403': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } }
+
+  /v1/drivers/{id}/go-live:
+    post:
+      summary: Go Live. Refused unless LTFRB KYC is VERIFIED and the PA is unexpired
+      x-roles: [tsc_admin, driver (self only)]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Live }, '409': { $ref: '#/components/responses/Error' } }
+
+  /v1/webhooks/ltfrb:
+    post:
+      summary: LTFRB validation callback (mocked in the MVP)
+      security: []
+      parameters:
+        - { in: header, name: X-LTFRB-Signature, required: true, schema: { type: string }, description: hex HMAC-SHA256 of the raw body }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [referenceId, driverId, result]
+              properties:
+                referenceId: { type: string }
+                driverId: { type: string }
+                result: { type: string, enum: [VALID, INVALID] }
+                reason: { type: string }
+      responses: { '200': { description: Applied }, '401': { description: Bad signature } }
+
+  /v1/restaurants/{id}/menu-uploads:
+    post:
+      summary: Queue a menu image or URL for the background digitizer
+      description: Asynchronous. Produces a MenuDraft (status draft). Nothing becomes orderable until a reviewer approves.
+      x-roles: [tsc_admin, reviewer]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, required: [url], properties: { url: { type: string, format: uri, description: 'public https only' } } }
+                - { type: object, required: [image_base64, mime_type], properties: { image_base64: { type: string, format: byte }, mime_type: { type: string, enum: [image/jpeg, image/png, image/webp] } } }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/MenuJob' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /v1/menu-jobs/{id}:
+    get:
+      summary: Digitizer job status
+      x-roles: [tsc_admin, reviewer]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/MenuJob' } } } } }
+
+  /v1/menu-drafts/{id}/approve:
+    post:
+      summary: Reviewer confirms items and prices; publishes them to the orderable graph
+      x-roles: [reviewer]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [name, price]
+                    properties:
+                      name: { type: string }
+                      aliases: { type: array, items: { type: string } }
+                      price: { type: integer, minimum: 1, description: centavos }
+                      calories: { type: integer, nullable: true }
+                      allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' } }
+                      modifiers: { type: array, items: { type: object, required: [name, priceDelta], properties: { name: { type: string }, aliases: { type: array, items: { type: string } }, priceDelta: { type: integer, minimum: 0 } } } }
+      responses: { '200': { description: Approved, content: { application/json: { schema: { $ref: '#/components/schemas/MenuDraft' } } } } }
+
+  /v1/menu-drafts/{id}/reject:
+    post:
+      summary: Reviewer rejects a draft
+      x-roles: [reviewer]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Rejected } }
+
+  /v1/sutri/metrics:
+    get:
+      summary: SUTRI+ anonymized aggregates (same data for every authorised consumer)
+      x-roles: [platform, regulator, tsc_admin]
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Aggregates; counts under 5 are returned as "suppressed"
+          content: { application/json: { schema: { $ref: '#/components/schemas/SutriSnapshot' } } }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { in: path, name: id, required: true, schema: { type: string, maxLength: 64 } }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      required: [error, message]
+      properties: { error: { type: string, description: stable code }, message: { type: string } }
+    Mode: { type: string, enum: [MODE_PUV, MODE_RIDE_HAILING, MODE_DELIVERY] }
+    FulfillmentChannel: { type: string, enum: [internal, grab, lalamove, atad] }
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties: { lat: { type: number, minimum: -90, maximum: 90 }, lng: { type: number, minimum: -180, maximum: 180 } }
+    Allergen:
+      type: object
+      required: [code, label]
+      properties: { code: { type: string, example: EGG }, label: { type: string, example: Egg } }
+
+    FreeTextOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
+        restaurant_id: { type: string, description: 'Optional. Otherwise read from "from X" / "galing sa X"' }
+
+    Extraction:
+      description: Deterministic extraction schema. Fields the rules can't read are null or empty.
+      type: object
+      required: [intent, restaurantName, address, items, mentionsAllergy, allergyNote]
+      properties:
+        intent: { type: string, enum: [order, unknown] }
+        restaurantName: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        mentionsAllergy: { type: boolean }
+        allergyNote: { type: string, nullable: true, description: 'Passed verbatim to the merchant; never auto-confirmed' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [rawText, name, quantity, quantityExplicit, modifiers]
+            properties:
+              rawText: { type: string }
+              name: { type: string }
+              quantity: { type: integer }
+              quantityExplicit: { type: boolean, description: 'false = no number written, 1 assumed' }
+              modifiers:
+                type: array
+                items:
+                  type: object
+                  required: [kind, text]
+                  properties: { kind: { type: string, enum: [add, remove, extra] }, text: { type: string } }
+
+    OrderLine:
+      type: object
+      properties:
+        menuItemId: { type: string }
+        name: { type: string }
+        quantity: { type: integer }
+        unitPrice: { type: integer, description: 'centavos, from the approved menu' }
+        modifiers: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, priceDelta: { type: integer } } } }
+        lineTotal: { type: integer }
+        calories: { type: integer, nullable: true }
+        allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' } }
+
+    FreeTextMatched:
+      type: object
+      required: [status, extraction, order, requiresCustomerConfirmation, warnings]
+      properties:
+        status: { type: string, enum: [matched] }
+        extraction: { $ref: '#/components/schemas/Extraction' }
+        order:
+          type: object
+          properties:
+            id: { type: string }
+            restaurantId: { type: string }
+            lines: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+            subtotal: { type: integer }
+            address: { type: string }
+            status: { type: string, enum: [awaiting_confirmation] }
+        requiresCustomerConfirmation: { type: boolean, enum: [true] }
+        warnings: { type: array, items: { type: string } }
+
+    FreeTextNeedsClarification:
+      type: object
+      required: [status, field, question, extraction]
+      properties:
+        status: { type: string, enum: [needs_clarification] }
+        field: { type: string, enum: [items, quantity, modifier, address, restaurant] }
+        question: { type: string, example: 'Which one did you mean by "chicken"?' }
+        options: { type: array, items: { type: string } }
+        extraction: { $ref: '#/components/schemas/Extraction' }
+
+    FreeTextNeedsMenuPreparation:
+      type: object
+      required: [status, restaurant, preparationTaskId, message, extraction]
+      properties:
+        status: { type: string, enum: [needs_menu_preparation] }
+        restaurant: { type: object, properties: { id: { type: string, nullable: true }, name: { type: string, nullable: true } } }
+        preparationTaskId: { type: string }
+        message: { type: string }
+        extraction: { $ref: '#/components/schemas/Extraction' }
+
+    OrderDraft:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [awaiting_confirmation, submitted] }
+        subtotal: { type: integer }
+        fulfillment: { type: object, properties: { channel: { $ref: '#/components/schemas/FulfillmentChannel' }, externalRef: { type: string } } }
+
+    Vehicle:
+      type: object
+      properties:
+        id: { type: string }
+        mode: { $ref: '#/components/schemas/Mode' }
+        occupancy: { type: integer }
+        capacity: { type: integer }
+        onPuvRoute: { type: boolean }
+        activeTripId: { type: string, nullable: true }
+
+    Trip:
+      type: object
+      properties:
+        id: { type: string }
+        mode: { $ref: '#/components/schemas/Mode' }
+        status: { type: string, enum: [REQUESTED, ASSIGNED, STARTED, COMPLETED, CANCELLED] }
+        vehicleId: { type: string, nullable: true }
+        fare: { type: integer, description: centavos }
+        distanceKm: { type: number }
+        durationMin: { type: number }
+
+    MenuJob:
+      type: object
+      properties:
+        id: { type: string }
+        restaurantId: { type: string }
+        state: { type: string, enum: [queued, processing, done, failed] }
+        draftId: { type: string }
+        error: { type: string }
+
+    ExtractedField:
+      type: object
+      properties: { value: {}, confidence: { type: number, minimum: 0, maximum: 1 } }
+
+    MenuDraft:
+      description: Background agent output. Never orderable until approved by a reviewer.
+      type: object
+      properties:
+        id: { type: string }
+        restaurantId: { type: string }
+        status: { type: string, enum: [draft, approved, rejected] }
+        source: { type: object, properties: { kind: { type: string, enum: [image, url] }, ref: { type: string } } }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { $ref: '#/components/schemas/ExtractedField' }
+              price: { $ref: '#/components/schemas/ExtractedField' }
+              calories: { $ref: '#/components/schemas/ExtractedField' }
+              allergens: { $ref: '#/components/schemas/ExtractedField' }
+              section: { type: string }
+        overallConfidence: { type: number }
+        requiresHumanReview: { type: boolean, description: 'true = full line-by-line review. Approval by a reviewer is always required.' }
+        reviewReasons: { type: array, items: { type: string } }
+
+    SutriSnapshot:
+      type: object
+      properties:
+        window: { type: object, properties: { from: { type: string }, to: { type: string } } }
+        co2eAvoidedKg: { type: number }
+        activeVehiclesByMode:
+          type: object
+          additionalProperties: { oneOf: [{ type: integer }, { type: string, enum: [suppressed] }] }
+        averageUtilizationHours: { oneOf: [{ type: number }, { type: string, enum: [suppressed] }] }
+        completedTrips: { oneOf: [{ type: integer }, { type: string, enum: [suppressed] }] }
+        methodology: { type: object }
