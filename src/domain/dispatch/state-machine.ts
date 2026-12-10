@@ -72,7 +72,7 @@ export function assignTrip(trip: Trip, vehicle: Vehicle): Result<{ trip: Trip; v
   if (vehicle.activeTripId) return err('VEHICLE_BUSY', 'Vehicle already has an active trip');
   return ok({
     trip: { ...trip, status: 'ASSIGNED', vehicleId: vehicle.id },
-    vehicle: { ...vehicle, activeTripId: trip.id },
+    vehicle: { ...vehicle, activeTripId: trip.id, atBaseSince: null }, // leaves the base queue
   });
 }
 

@@ -97,6 +97,7 @@ model Vehicle {
   activeTripId          String?     @unique
   lat                   Float?
   lng                   Float?
+  atBaseSince           DateTime? // base queue check-in (FIFO for BASE_FIRST dispatch)
   trips                 Trip[]
   // Rear-view-mirror dashcam; footage stays on the SD card.
   dashcamFront          Boolean     @default(false)

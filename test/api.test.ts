@@ -130,6 +130,29 @@ describe('dispatch over HTTP', () => {
   });
 });
 
+describe('auto-dispatch over HTTP', () => {
+  it('assigns the nearest ready vehicle, switching its mode; 409 when none is ready', async () => {
+    const t = await tok('tsc_admin', 'coop-demo');
+    await call('PATCH', '/v1/vehicles/veh-demo/status', t, { location: { lat: 15.03, lng: 120.69 }, at_base: true });
+    const v = await repos.vehicles.get('veh-demo');
+    assert.ok(v!.atBaseSince, 'checked in at base');
+    assert.equal(v!.occupancy, 0, 'omitted fields are not wiped');
+    const trip = await call('POST', '/v1/trips', await tok('platform'), { mode: 'MODE_RIDE_HAILING', pickup: { lat: 15.031, lng: 120.69 }, dropoff: { lat: 15.05, lng: 120.7 }, distance_km: 3, duration_min: 10 });
+    const r = await call('POST', `/v1/trips/${trip.body.id}/auto-assign`, t, { policy: 'BASE_FIRST' });
+    assert.equal(r.code, 200);
+    assert.equal(r.body.vehicle_id, 'veh-demo');
+    assert.equal(r.body.queue_pos, 1);
+    assert.equal(r.body.switched_mode, true);
+    assert.equal((await repos.vehicles.get('veh-demo'))!.atBaseSince, null, 'leaves the base queue');
+    const trip2 = await call('POST', '/v1/trips', await tok('platform'), { mode: 'MODE_RIDE_HAILING', pickup: { lat: 15.03, lng: 120.69 }, dropoff: { lat: 15.05, lng: 120.7 }, distance_km: 3, duration_min: 10 });
+    const none = await call('POST', `/v1/trips/${trip2.body.id}/auto-assign`, t, {});
+    assert.equal(none.code, 409);
+    assert.equal(none.body.error, 'NO_VEHICLE_READY');
+    await call('POST', `/v1/trips/${trip.body.id}/status`, t, { status: 'CANCELLED' });
+    await call('POST', '/v1/trips/' + trip2.body.id + '/status', t, { status: 'CANCELLED' });
+  });
+});
+
 describe('incidents and dashcam clips', () => {
   it('TSC flags an incident and gets the clip to keep; platforms cannot', async () => {
     const t = await tok('tsc_admin', 'coop-demo');

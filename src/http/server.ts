@@ -84,6 +84,13 @@ export function buildServer(svc: Services, jwtSecret: Uint8Array, opts: { logger
     preHandler: auth('tsc_admin', 'driver'), schema: { ...params, ...body({ vehicle_id: id }, ['vehicle_id']) },
   }, async (req) => svc.dispatch.assign((req.params as any).id, (req.body as any).vehicle_id, coopOf(req)));
 
+  app.post('/v1/trips/:id/auto-assign', {
+    preHandler: auth('tsc_admin'), schema: { ...params, ...body({ policy: { enum: ['NEAREST', 'BASE_FIRST'] } }) },
+  }, async (req) => {
+    const { trip, pick } = await svc.dispatch.autoAssign((req.params as any).id, coopOf(req)!, (req.body as any)?.policy ?? 'NEAREST');
+    return { trip, vehicle_id: pick.vehicle.id, distance_km: pick.distanceKm, queue_pos: pick.queuePos, switched_mode: pick.switchesMode };
+  });
+
   app.post('/v1/trips/:id/status', {
     preHandler: auth('tsc_admin', 'driver'), schema: { ...params, ...body({ status: { enum: ['STARTED', 'COMPLETED', 'CANCELLED'] } }, ['status']) },
   }, async (req) => svc.dispatch.advance((req.params as any).id, (req.body as any).status, coopOf(req)));
@@ -95,10 +102,10 @@ export function buildServer(svc: Services, jwtSecret: Uint8Array, opts: { logger
 
   app.patch('/v1/vehicles/:id/status', {
     preHandler: auth('tsc_admin', 'driver'),
-    schema: { ...params, ...body({ occupancy: { type: 'integer', minimum: 0, maximum: 100 }, on_puv_route: { type: 'boolean' }, location: point }) },
+    schema: { ...params, ...body({ occupancy: { type: 'integer', minimum: 0, maximum: 100 }, on_puv_route: { type: 'boolean' }, location: point, at_base: { type: 'boolean' } }) },
   }, async (req) => {
     const b = req.body as any;
-    return svc.dispatch.updateStatus((req.params as any).id, coopOf(req), { occupancy: b.occupancy, onPuvRoute: b.on_puv_route, location: b.location });
+    return svc.dispatch.updateStatus((req.params as any).id, coopOf(req), { occupancy: b.occupancy, onPuvRoute: b.on_puv_route, location: b.location, atBase: b.at_base });
   });
 
   // ---- Incidents / dashcam clips (TSC only: footage is personal data) ----

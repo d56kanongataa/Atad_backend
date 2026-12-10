@@ -49,6 +49,8 @@ export interface Vehicle {
   puvRouteId: string | null;
   activeTripId: string | null;
   location: GeoPoint | null;
+  /** When the driver checked in at the cooperative's base (terminal queue). Null when away. */
+  atBaseSince: string | null;
   /** Rear-view-mirror dashcam (common on PH shuttles/vans). Records to SD card; no live feed assumed. */
   dashcam: Dashcam | null;
 }

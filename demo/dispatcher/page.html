@@ -51,6 +51,11 @@ button{cursor:pointer}
 .cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);margin-top:16px}
 @media(min-width:960px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.col[hidden]{display:block!important}}
 .col h2{margin:0 0 10px;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:4px;gap:4px;margin:0 0 10px}
+.seg button{border:0;background:none;border-radius:10px;min-height:40px;font-weight:800;font-size:14px;color:var(--muted)}
+.seg button[aria-checked=true]{background:var(--ink);color:#fff}
+.seghint{margin:-4px 2px 10px;font-size:13px;color:var(--muted)}
+.base{display:inline-flex;font-size:12px;font-weight:800;border-radius:8px;padding:3px 8px;background:var(--amber-50);color:var(--amber);white-space:nowrap}
 .col h2 .cnt{font-size:12px;font-weight:800;background:#fff;border:1px solid var(--border);border-radius:10px;padding:1px 8px;color:var(--ink-2)}
 .stack{display:grid;gap:10px}
 
@@ -154,6 +159,7 @@ input[type=text]{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid 
 .vopt .grow{flex:1}
 .vopt b{display:block;font-weight:800}
 .vopt small{display:block;font-size:13px;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .vopt .badge{font-size:14px;padding:7px 12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:#fff;font-weight:700;border-radius:22px;padding:11px 18px;display:flex;gap:8px;align-items:center;max-width:92vw;animation:up .25s var(--ease)}
 .foot{margin-top:22px;color:var(--muted);font-size:12.5px;text-align:center}
@@ -182,7 +188,7 @@ input[type=text]{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid 
 <button class="stat" role="tab" data-c="trip" aria-selected="false"><b class="num" id="nTrip">0</b><span><i class="dot"></i>On a trip</span></button>
 </div>
 <div class="cols">
-<section class="col" id="req"><h2>Waiting</h2><div class="stack" id="reqList"></div></section>
+<section class="col" id="req"><h2>Waiting</h2><div class="seg" role="radiogroup" aria-label="Assign mode"><button role="radio" data-pol="MANUAL">Manual</button><button role="radio" data-pol="NEAREST">Nearest</button><button role="radio" data-pol="BASE_FIRST">Base first</button></div><p class="seghint" id="seghint"></p><div class="stack" id="reqList"></div></section>
 <section class="col" id="veh" hidden><h2>Drivers <span class="cnt" id="nVeh"></span></h2><div class="vlist" id="vehList"></div></section>
 <section class="col" id="trip" hidden><h2>On a trip</h2><div class="stack" id="tripList"></div><h2 style="margin-top:20px">Clips to save</h2><div class="stack" id="incList"></div></section>
 </div>
@@ -211,18 +217,34 @@ const initials=n=>String(n||'?').slice(0,2).toUpperCase();
 const ME='dispatcher-demo';
 let K,coop,assignFor=null,openInc=null,pendingKind=null,newest=null;
 const openVeh=new Set(),info=new Map();
+const HINT={MANUAL:'You pick the driver for each job.',NEAREST:'New jobs go to the closest ready driver.',BASE_FIRST:'New jobs go to drivers at base first, in queue order.'};
+let policy='MANUAL';try{policy=localStorage.getItem('kafa-policy')||'MANUAL'}catch{}
+const km=n=>n==null?'':n<1?`${Math.round(n*1000)} m`:`${n.toFixed(1)} km`;
+/** Auto mode: send every waiting job to the top-ranked driver (real rankVehicles + assign). */
+async function autoRun(){
+  if(policy==='MANUAL')return;
+  const trips=(await K.repos.trips.list()).filter(t=>t.status==='REQUESTED');
+  const sent=[];let left=0;
+  for(const t of trips){
+    try{const {pick}=await K.dispatch.autoAssign(t.id,'coop',policy);const d=await K.repos.drivers.get(pick.vehicle.driverId);
+      sent.push(`${d.fullName} (${pick.queuePos&&policy==='BASE_FIRST'?'base #'+pick.queuePos:km(pick.distanceKm)})`)}
+    catch(err){if(err.code==='NO_VEHICLE_READY')left++;else toast(why(err))}
+  }
+  if(sent.length) toast(`Auto: ${sent.join(', ')}`+(left?` · ${left} waiting`:''));
+  else if(left) toast(`${left} waiting · no driver ready`);
+}
 
 const PRESETS=[
- {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',km:4.2,min:14,what:'2 passengers'},
- {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2 Chicken Inasal, 1 Halo-Halo'},
- {mode:'MODE_DELIVERY',type:'parcel',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Rice sack, 2 boxes · 18 kg'},
- {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',km:9,min:25,what:'Senior + 1'},
- {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1 Pork Sisig'},
+ {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',at:[15.0455,120.6905],km:4.2,min:14,what:'2 passengers'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',at:[15.0335,120.6880],km:3.1,min:12,kg:2,what:'2 Chicken Inasal, 1 Halo-Halo'},
+ {mode:'MODE_DELIVERY',type:'parcel',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',at:[15.0250,120.6790],km:6.5,min:20,kg:18,what:'Rice sack, 2 boxes · 18 kg'},
+ {mode:'MODE_RIDE_HAILING',type:'ride',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',at:[15.0480,120.7000],km:9,min:25,what:'Senior + 1'},
+ {mode:'MODE_DELIVERY',type:'food',label:'Food',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',at:[15.0420,120.6930],km:2.4,min:9,kg:1,what:'1 Pork Sisig'},
 ];
 let pi=0;
 async function addRequest(){
   const p=PRESETS[pi++%PRESETS.length];
-  const t=await K.dispatch.createTrip({mode:p.mode,pickup:{lat:15.03,lng:120.68},dropoff:{lat:15.05,lng:120.7},distanceKm:p.km,durationMin:p.min,cargo:p.kg?{weightKg:p.kg,description:p.what}:undefined},'demo');
+  const t=await K.dispatch.createTrip({mode:p.mode,pickup:{lat:p.at[0],lng:p.at[1]},dropoff:{lat:15.05,lng:120.7},distanceKm:p.km,durationMin:p.min,cargo:p.kg?{weightKg:p.kg,description:p.what}:undefined},'demo');
   info.set(t.id,p);newest=t.id;return t;
 }
 async function load(){
@@ -246,24 +268,27 @@ async function render(){
   const waiting=trips.filter(t=>t.status==='REQUESTED');
   const active=trips.filter(t=>t.status==='ASSIGNED'||t.status==='STARTED').sort((a,b)=>(b.status==='STARTED')-(a.status==='STARTED'));
   const free=vehicles.filter(v=>!v.activeTripId&&D[v.driverId]?.isLive);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.pol===policy));$('#seghint').textContent=HINT[policy];
   $('#nReq').textContent=waiting.length;$('#nFree').textContent=free.length;$('#nTrip').textContent=active.length;$('#nVeh').textContent=vehicles.length;
 
   $('#reqList').innerHTML=waiting.length?waiting.map(t=>{
     const mins=Math.max(0,Math.round((Date.now()-new Date(t.requestedAt))/60000));
     return `<article class="card ${newest===t.id?'new':''}">${head(t,`<span class="fare num">${peso(t.fare)}</span>`)}${route(t)}
-    <div class="chips"><span class="chip">${t.distanceKm} km</span><span class="chip">${ic('clock','sm')}${mins} min</span></div>
+    <div class="chips"><span class="chip">${t.distanceKm} km</span><span class="chip">${ic('clock','sm')}${mins} min</span>${policy!=='MANUAL'?'<span class="badge b-stop">No driver ready</span>':''}</div>
     <button class="cta" data-open="${esc(t.id)}">${ic('send')}Assign</button></article>`;
   }).join(''):'<div class="empty">No jobs waiting.<br>Tap <b>New</b> to add one.</div>';
 
+  const baseQ=Object.fromEntries(vehicles.filter(v=>v.atBaseSince).sort((a,b)=>a.atBaseSince.localeCompare(b.atBaseSince)).map((v,i)=>[v.id,i+1]));
   $('#vehList').innerHTML=vehicles.map(v=>{
     const d=D[v.driverId],busy=v.activeTripId;
     const st=badge(!d?.isLive?WHY.DRIVER_NOT_LIVE:busy?WHY.TRIP_IN_PROGRESS:['Free','ready']);
     const cam=v.dashcam?`Dashcam: ${[v.dashcam.front&&'front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')}${v.dashcam.clockOffsetSec?` · clock ${v.dashcam.clockOffsetSec>0?'+':'−'}${Math.abs(v.dashcam.clockOffsetSec/60)} min`:''}`:'No dashcam';
-    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} <span class="mode m-${v.mode}">${MODE[v.mode]}</span></b><small>${esc(v.plateNumber)} · ${v.occupancy}/${v.capacity} riders · ${v.onPuvRoute?'on route':'off route'}</small></span>${st}</summary>
+    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)} <span class="mode m-${v.mode}">${MODE[v.mode]}</span></b><small>${esc(v.plateNumber)} · ${v.occupancy}/${v.capacity} riders · ${v.onPuvRoute?'on route':'off route'}</small>${baseQ[v.id]?`<span class="base">Base #${baseQ[v.id]}</span>`:''}</span>${st}</summary>
     <div class="vbody"><span class="st" style="color:var(--ink-2)">${ic('cam','sm')}${esc(cam)}</span>
     <div class="sim"><b>DRIVER APP (DEMO)</b>
     <div class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One less rider">−</button><span class="num"><b style="color:var(--ink);font-size:15px">${v.occupancy}</b> riders</span><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more rider">+</button></div>
-    <button class="sw" role="switch" aria-checked="${v.onPuvRoute}" data-route="${esc(v.id)}">On route<i></i></button></div></div></details>`;
+    <button class="sw" role="switch" aria-checked="${v.onPuvRoute}" data-route="${esc(v.id)}">On route<i></i></button>
+    <button class="sw" role="switch" aria-checked="${!!v.atBaseSince}" data-base="${esc(v.id)}">At base<i></i></button></div></div></details>`;
   }).join('');
 
   $('#tripList').innerHTML=active.length?active.map(t=>{
@@ -297,11 +322,13 @@ function renderSheet(trips,vehicles,D){
   if(!t){$('#sheetHost').innerHTML='';return}
   const p=info.get(t.id)||{};
   const rows=vehicles.map(v=>({v,c:check(v,t,D)}));
-  const ready=rows.filter(r=>r.c.ok).sort((a,b)=>(b.v.mode===t.mode)-(a.v.mode===t.mode)),blocked=rows.filter(r=>!r.c.ok);
-  const opt=({v,c})=>{const d=D[v.driverId];return `<button class="vopt" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'} aria-label="${esc(d?.fullName)}, ${esc(c.s[0])}"><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)}</b><small>${esc(v.plateNumber)} · ${MODE[v.mode]}${c.note?` → <b style="display:inline;color:var(--cyan-ink)">${MODE[t.mode]}</b>`:''}</small></span>${badge(c.s)}</button>`};
+  const rank=K.rankVehicles(t,vehicles.map(v=>({vehicle:v,driver:D[v.driverId]})),coop,policy==='BASE_FIRST'?'BASE_FIRST':'NEAREST');
+  const R=Object.fromEntries(rank.map((r,i)=>[r.vehicle.id,{...r,i}]));
+  const ready=rows.filter(r=>r.c.ok).sort((a,b)=>R[a.v.id].i-R[b.v.id].i),blocked=rows.filter(r=>!r.c.ok);
+  const opt=({v,c})=>{const d=D[v.driverId];return `<button class="vopt" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'} aria-label="${esc(d?.fullName)}, ${esc(c.s[0])}"><span class="av">${esc(initials(d?.fullName))}</span><span class="grow"><b>${esc(d?.fullName)}</b><small>${R[v.id]?`<b style="display:inline;color:var(--ink)">${km(R[v.id].distanceKm)}</b> · `:''}${esc(v.plateNumber)}</small><span class="tags">${R[v.id]?.queuePos?`<span class="base">Base #${R[v.id].queuePos}</span>`:''}<span class="mode m-${v.mode}">${MODE[v.mode]}${c.note?` → ${MODE[t.mode]}`:''}</span></span></span>${badge(c.s)}</button>`};
   $('#sheetHost').innerHTML=`<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <h3 id="shT">Pick a driver</h3><p class="sub">${esc(p.label)} · ${t.distanceKm} km · ${peso(t.fare)}</p>
-  ${ready.length?`<div class="grp">Ready <i>${ready.length}</i></div>${ready.map(opt).join('')}`:'<div class="empty">No driver is ready.</div>'}
+  ${ready.length?`<div class="grp">Ready <i>${ready.length}</i><span style="margin-left:auto;font-size:12px;color:var(--muted)">${policy==='BASE_FIRST'?'Base first':'Nearest first'}</span></div>${ready.map(opt).join('')}`:'<div class="empty">No driver is ready.</div>'}
   ${blocked.length?`<div class="grp">Not ready <i>${blocked.length}</i></div>${blocked.map(opt).join('')}`:''}
   <button class="ghost" data-close style="width:100%;justify-content:center;margin-top:6px">Close</button></div>`;
   $('#sheetHost .vopt:not(:disabled)')?.focus();
@@ -312,7 +339,8 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button,.scrim');if(!b)return;
   if(b.classList.contains('stat')){document.querySelectorAll('.stat').forEach(x=>x.setAttribute('aria-selected',x===b));['req','veh','trip'].forEach(c=>$('#'+c).hidden=c!==b.dataset.c);return}
   try{
-    if(b.id==='sim'){await addRequest();toast('New job')}
+    if(b.dataset.pol){policy=b.dataset.pol;try{localStorage.setItem('kafa-policy',policy)}catch{};await autoRun()}
+    else if(b.id==='sim'){await addRequest();toast('New job');await autoRun()}
     else if(b.dataset.open){assignFor=b.dataset.open}
     else if('close' in b.dataset){assignFor=null;openInc=null;pendingKind=null}
     else if(b.dataset.assign){
@@ -320,13 +348,15 @@ document.addEventListener('click',async e=>{
       if(v.mode!==t.mode) await K.dispatch.changeMode(v.id,t.mode,'coop');
       await K.dispatch.assign(t.id,v.id,'coop');assignFor=null;newest=null;toast(`Sent to ${d.fullName}`);
     }
-    else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Done':b.dataset.adv==='STARTED'?'Picked up':'Cancelled')}
+    else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Done':b.dataset.adv==='STARTED'?'Picked up':'Cancelled');await autoRun()}
     else if(b.dataset.inc){openInc=openInc===b.dataset.inc?null:b.dataset.inc;pendingKind=null}
     else if(b.dataset.kind){pendingKind=b.dataset.kind;const note=$('#incNote')?.value;await render();if(note&&$('#incNote'))$('#incNote').value=note;return}
     else if(b.dataset.saveinc){const t=await K.repos.trips.get(b.dataset.saveinc);await K.dispatch.reportIncident(t.vehicleId,'coop',{kind:pendingKind,note:$('#incNote')?.value.trim()||'',tripId:t.id},ME);openInc=null;pendingKind=null;toast('Clip saved')}
     else if(b.dataset.occ){const v=await K.repos.vehicles.get(b.dataset.id);await K.dispatch.updateStatus(v.id,'coop',{occupancy:Math.min(v.capacity,Math.max(0,v.occupancy+ +b.dataset.occ))})}
+    else if(b.dataset.base){const v=await K.repos.vehicles.get(b.dataset.base);await K.dispatch.updateStatus(v.id,'coop',{atBase:!v.atBaseSince})}
     else if(b.dataset.route){const v=await K.repos.vehicles.get(b.dataset.route);await K.dispatch.updateStatus(v.id,'coop',{onPuvRoute:!v.onPuvRoute})}
     else return;
+    if(b.dataset.occ||b.dataset.route||b.dataset.base) await autoRun();
   }catch(err){toast(why(err))}
   render();
 });
@@ -339,7 +369,7 @@ Kafa.boot().then(async k=>{
   K={...Kafa,...k};
   for(let i=0;i<3;i++) await addRequest();
   const t=await addRequest(); await K.dispatch.assign(t.id,'v0','coop'); await K.dispatch.advance(t.id,'STARTED','coop');
-  newest=null; render();
+  newest=null; await autoRun(); render();
 }).catch(err=>{document.querySelector('.cols').textContent='The demo could not start: '+err.message});
 }
 </script>

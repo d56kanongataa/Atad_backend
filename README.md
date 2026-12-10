@@ -67,6 +67,9 @@ test/                  node:test suites
 - **SUTRI+**: same anonymized aggregate for every authorised consumer; counts
   under 5 are returned as `"suppressed"`.
 
+- **Auto-dispatch** (`POST /v1/trips/{id}/auto-assign`): `NEAREST` (closest
+  ready vehicle, straight-line) or `BASE_FIRST` (base queue, longest-waiting
+  first, then nearest). Drivers join the queue with `at_base: true`.
 - **Dashcams**: vehicles record whether they have a rear-view-mirror dashcam
   (front/rear), its clock error and SD-card loop length. Flagging an incident
   (`POST /v1/vehicles/{id}/incidents`) returns the clip to keep, in the
@@ -94,7 +97,7 @@ node demo/dispatcher/build.mjs   # writes demo/dispatcher/dist/index.html
 ```
 npm install
 cp .env.example .env          # set JWT_SECRET and LTFRB_WEBHOOK_SECRET (32+ chars each)
-npm test                      # 63 tests
+npm test                      # 71 tests
 npm run typecheck
 DEMO_SEED=true npm start      # demo coop, driver, vehicle and restaurant
 npm run token -- platform     # dev JWT for curl

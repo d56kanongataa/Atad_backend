@@ -118,6 +118,32 @@ paths:
         '200': { description: Assigned, content: { application/json: { schema: { $ref: '#/components/schemas/Trip' } } } }
         '409': { $ref: '#/components/responses/Error' }
 
+  /v1/trips/{id}/auto-assign:
+    post:
+      summary: Auto-dispatch a waiting trip
+      description: |
+        NEAREST picks the closest ready vehicle (straight-line km to pickup).
+        BASE_FIRST serves drivers checked in at base, longest-waiting first, then nearest.
+        Ready means the same rules as manual assignment; a vehicle may switch mode first.
+      x-roles: [tsc_admin]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { policy: { type: string, enum: [NEAREST, BASE_FIRST], default: NEAREST } } } } }
+      responses:
+        '200':
+          description: Assigned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: '#/components/schemas/Trip' }
+                  vehicle_id: { type: string }
+                  distance_km: { type: number, nullable: true }
+                  queue_pos: { type: integer, nullable: true }
+                  switched_mode: { type: boolean }
+        '409': { description: 'NO_VEHICLE_READY', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
   /v1/trips/{id}/status:
     post:
       summary: Advance the trip lifecycle (ASSIGNED->STARTED->COMPLETED, or CANCELLED before start)
@@ -161,6 +187,7 @@ paths:
                 occupancy: { type: integer, minimum: 0 }
                 on_puv_route: { type: boolean }
                 location: { $ref: '#/components/schemas/GeoPoint' }
+                at_base: { type: boolean, description: 'Check in to / leave the base queue' }
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
 

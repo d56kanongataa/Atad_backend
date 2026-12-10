@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_DELIVERY, DEFAULT_PUV_TABLE, DEFAULT_RIDE_HAILING } from '../config/fares.ts';
+import { rankVehicles, type DispatchPolicy, type Ranked } from '../domain/dispatch/auto-dispatch.ts';
 import { clipWindow } from '../domain/dispatch/incident.ts';
 import { advanceTrip, assignTrip, transitionMode } from '../domain/dispatch/state-machine.ts';
 import { deliveryFare, puvFare, rideHailingFare, type Concession } from '../domain/fare/fare.ts';
@@ -39,11 +40,23 @@ export class DispatchService {
   }
 
   /** Driver-app telemetry: occupancy and whether the vehicle is on its PUV route. */
-  async updateStatus(vehicleId: string, coopId: string | null, patch: { occupancy?: number; onPuvRoute?: boolean; location?: GeoPoint }) {
+  async updateStatus(vehicleId: string, coopId: string | null, patch: { occupancy?: number; onPuvRoute?: boolean; location?: GeoPoint; atBase?: boolean }) {
     const v = await this.vehicleForCoop(vehicleId, coopId);
+    const { atBase, ...rest } = patch;
+    if (atBase !== undefined) {
+      // Checking in keeps an existing queue place; leaving drops it.
+      const atBaseSince = atBase ? (v.atBaseSince ?? this.now().toISOString()) : null;
+      return this.saveStatus(v, { ...rest, atBaseSince });
+    }
+    return this.saveStatus(v, rest);
+  }
+
+  private async saveStatus(v: Vehicle, patch: Partial<Vehicle>) {
     if (patch.occupancy !== undefined && (patch.occupancy < 0 || patch.occupancy > v.capacity))
       throw new AppError('INVALID_OCCUPANCY', `Occupancy must be 0..${v.capacity}`);
-    return this.repos.vehicles.save({ ...v, ...patch });
+    // Drop undefined keys so an omitted field never wipes the stored value.
+    const defined = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
+    return this.repos.vehicles.save({ ...v, ...defined });
   }
 
   async createTrip(input: NewTrip, sourcePlatform: string): Promise<Trip> {
@@ -84,8 +97,31 @@ export class DispatchService {
     if (!v && coopId) throw notFound('Trip'); // unassigned trips are cancelled by their requester, not a TSC
     const r = advanceTrip(trip, to, v, this.now().toISOString());
     if (!r.ok) throw new AppError(r.error, r.message, 409);
-    if (r.value.vehicle) await this.repos.vehicles.save(r.value.vehicle);
+    // MVP: a finished trip leaves the vehicle at the drop-off until the driver app reports a new position.
+    if (r.value.vehicle) await this.repos.vehicles.save(to === 'COMPLETED' ? { ...r.value.vehicle, location: trip.dropoff } : r.value.vehicle);
     return this.repos.trips.save(r.value.trip);
+  }
+
+  /** Eligible vehicles for a waiting trip, best first under the policy. */
+  async rank(tripId: string, coopId: string, policy: DispatchPolicy): Promise<Ranked[]> {
+    const trip = await this.repos.trips.get(tripId);
+    if (!trip) throw notFound('Trip');
+    const coop = await this.repos.cooperatives.get(coopId);
+    if (!coop) throw notFound('Cooperative');
+    const vehicles = (await this.repos.vehicles.list()).filter((v) => v.cooperativeId === coopId);
+    const fleet = await Promise.all(vehicles.map(async (vehicle) => ({ vehicle, driver: vehicle.driverId ? await this.repos.drivers.get(vehicle.driverId) : null })));
+    return rankVehicles(trip, fleet, coop, policy);
+  }
+
+  /** Auto-dispatch: switch mode if needed, then assign to the top-ranked vehicle. */
+  async autoAssign(tripId: string, coopId: string, policy: DispatchPolicy): Promise<{ trip: Trip; pick: Ranked }> {
+    const [pick] = await this.rank(tripId, coopId, policy);
+    if (!pick) throw new AppError('NO_VEHICLE_READY', 'No vehicle can take this trip now', 409);
+    if (pick.switchesMode) {
+      const trip = await this.repos.trips.get(tripId);
+      await this.changeMode(pick.vehicle.id, trip!.mode, coopId);
+    }
+    return { trip: await this.assign(tripId, pick.vehicle.id, coopId), pick };
   }
 
   /** Dispatcher flags an incident; records which dashcam clip the driver must keep. */
