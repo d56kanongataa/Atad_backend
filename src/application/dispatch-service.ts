@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_DELIVERY, DEFAULT_PUV_TABLE, DEFAULT_RIDE_HAILING } from '../config/fares.ts';
+import { clipWindow } from '../domain/dispatch/incident.ts';
 import { advanceTrip, assignTrip, transitionMode } from '../domain/dispatch/state-machine.ts';
 import { deliveryFare, puvFare, rideHailingFare, type Concession } from '../domain/fare/fare.ts';
-import type { GeoPoint, Mode, Trip, Vehicle } from '../domain/models.ts';
+import type { GeoPoint, Incident, IncidentKind, Mode, Trip, Vehicle } from '../domain/models.ts';
 import type { Repositories } from '../ports/repositories.ts';
 import { AppError, notFound } from './errors.ts';
 
@@ -85,5 +86,26 @@ export class DispatchService {
     if (!r.ok) throw new AppError(r.error, r.message, 409);
     if (r.value.vehicle) await this.repos.vehicles.save(r.value.vehicle);
     return this.repos.trips.save(r.value.trip);
+  }
+
+  /** Dispatcher flags an incident; records which dashcam clip the driver must keep. */
+  async reportIncident(vehicleId: string, coopId: string | null, input: { kind: IncidentKind; note: string; tripId?: string }, reportedBy: string): Promise<Incident> {
+    const v = await this.vehicleForCoop(vehicleId, coopId);
+    if (input.tripId) {
+      const t = await this.repos.trips.get(input.tripId);
+      if (!t || t.vehicleId !== v.id) throw notFound('Trip');
+    }
+    const at = this.now();
+    const incident: Incident = {
+      id: randomUUID(), tripId: input.tripId ?? v.activeTripId, vehicleId: v.id, kind: input.kind, note: input.note,
+      reportedBy, reportedAt: at.toISOString(), clip: clipWindow(v, at),
+    };
+    return this.repos.incidents.save(incident);
+  }
+
+  async incidents(coopId: string | null): Promise<Incident[]> {
+    const [all, vehicles] = await Promise.all([this.repos.incidents.list(), this.repos.vehicles.list()]);
+    const mine = new Set(vehicles.filter((v) => !coopId || v.cooperativeId === coopId).map((v) => v.id));
+    return all.filter((i) => mine.has(i.vehicleId));
   }
 }

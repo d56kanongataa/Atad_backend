@@ -67,6 +67,21 @@ test/                  node:test suites
 - **SUTRI+**: same anonymized aggregate for every authorised consumer; counts
   under 5 are returned as `"suppressed"`.
 
+- **Dashcams**: vehicles record whether they have a rear-view-mirror dashcam
+  (front/rear), its clock error and SD-card loop length. Flagging an incident
+  (`POST /v1/vehicles/{id}/incidents`) returns the clip to keep, in the
+  camera's own clock, and when the card will record over it. Footage never
+  leaves the vehicle through this API; TSC roles only.
+
+## Dispatcher board demo
+
+`demo/dispatcher/` is a phone-friendly dispatcher screen that bundles the real
+dispatch code into one HTML page with a fictional fleet:
+
+```
+node demo/dispatcher/build.mjs   # writes demo/dispatcher/dist/index.html
+```
+
 ## Placeholders to replace before real use
 
 - Fare rates in `src/config/fares.ts` (not official LTFRB rates).
@@ -79,7 +94,7 @@ test/                  node:test suites
 ```
 npm install
 cp .env.example .env          # set JWT_SECRET and LTFRB_WEBHOOK_SECRET (32+ chars each)
-npm test                      # 59 tests
+npm test                      # 63 tests
 npm run typecheck
 DEMO_SEED=true npm start      # demo coop, driver, vehicle and restaurant
 npm run token -- platform     # dev JWT for curl

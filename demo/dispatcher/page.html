@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dispatch board</title>
+<meta name="claude:search" content="A dispatcher's board for a transport cooperative's shuttles and jeepneys. See waiting ride, parcel and food delivery requests, see which vehicles are free, and assign a job in one tap; the board explains why a vehicle can't take it. Track trips from pickup to done and flag incidents so the driver keeps the right rear-view-mirror dashcam clip. Styled like a black, white and red departure board.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, plain words, built for a dispatcher at 5 AM on a phone.
+   IDEA: a terminal departure board: what's waiting, who's free, who's out.
+   PICTURE: three huge live counters, then the job cards themselves.
+   COLOUR and TYPE: white, black, signal red #e4002b, green for "ready"; Archivo wide 800.
+   LAYOUT: tabs on phones, three columns from 960px; thick top rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9c9c9c);--line:light-dark(#111,#f2f2f2);--soft:light-dark(#f1f1f1,#1d1d1d);--red:#e4002b;--ok:light-dark(#08703a,#41d17f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+header{border-top:8px solid var(--line);padding-top:16px}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 14px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:3px solid var(--line);border-bottom:3px solid var(--line)}
+.board button{all:unset;cursor:pointer;padding:10px 8px 12px;border-right:1px solid var(--soft)}
+.board button:last-child{border-right:0}
+.board b{display:block;font-stretch:125%;font-weight:800;font-size:clamp(40px,11vw,72px);line-height:1}
+.board span{font-size:14px;font-weight:700}
+.board button[aria-selected=true]{box-shadow:inset 0 -6px 0 var(--red)}
+.board button:focus-visible{outline:3px solid var(--red)}
+.cols{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);padding:18px 0 40px}
+@media(min-width:960px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.board button{cursor:default}.board button[aria-selected=true]{box-shadow:none}.col[hidden]{display:block!important}}
+h2{font-stretch:110%;font-weight:800;font-size:20px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{border-top:4px solid var(--line);padding:12px 0 14px}
+.card+.card{margin-top:6px}
+.kind{font-weight:800;font-stretch:110%}
+.kind.ride{color:var(--ink)}.kind.food,.kind.parcel{color:var(--red)}
+.route{margin:4px 0;font-size:15px}
+.meta{color:var(--mute);font-size:14px}
+.fare{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.btn{font:800 16px Archivo,sans-serif;font-stretch:108%;min-height:46px;padding:10px 16px;border:0;background:var(--red);color:#fff;cursor:pointer}
+.btn.dark{background:var(--line);color:var(--bg)}
+.btn.line{background:none;color:var(--ink);border:2px solid var(--line)}
+.btn:focus-visible,.pick:focus-visible,input:focus-visible,.chip:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.pill{display:inline-block;font-size:13px;font-weight:800;padding:2px 8px;border:2px solid var(--line);white-space:nowrap}
+.pill.solid{background:var(--line);color:var(--bg)}
+.pill.red{border-color:var(--red);color:var(--red)}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg);border:0;border-top:1px solid var(--soft);padding:10px 4px;cursor:pointer;min-height:56px}
+.pick:hover{background:var(--soft)}
+.pick[disabled]{cursor:not-allowed;opacity:.62}
+.pick .why{grid-column:1/-1;font-size:14px}
+.ok{color:var(--ok);font-weight:700}.no{color:var(--red);font-weight:700}
+.veh{border-top:1px solid var(--soft);padding:10px 0}
+.veh summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;min-height:44px}
+.veh summary::-webkit-details-marker{display:none}
+.plate{font-weight:800;font-stretch:112%}
+.sim{background:var(--soft);padding:10px;margin-top:8px;font-size:14px}
+.sim .row{margin-top:6px}
+.step button{width:40px;height:40px;font:800 18px Archivo;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip{font:700 14px Archivo,sans-serif;padding:8px 10px;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--line);color:var(--bg)}
+input[type=text]{width:100%;font:16px Archivo;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-top:8px}
+.clip{border-left:6px solid var(--red);background:var(--soft);padding:10px 12px;margin-top:10px}
+.clip strong{font-size:18px;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);padding:14px 0;border-top:1px solid var(--soft)}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--line);color:var(--bg);padding:12px 18px;font-weight:700;max-width:92vw;z-index:9}
+footer{color:var(--mute);font-size:13px;padding-bottom:30px}
+@media(prefers-reduced-motion:no-preference){.new{animation:flash 1.2s ease-out}@keyframes flash{from{background:color-mix(in srgb,var(--red) 22%,transparent)}to{background:transparent}}}
+</style></head><body>
+<div class="wrap">
+<header>
+<h1>Dispatch board</h1>
+<p class="sub">Demo TSC · sample data · <span id="clock"></span></p>
+</header>
+<div class="board" role="tablist" aria-label="Board">
+<button role="tab" data-c="req" aria-selected="true"><b id="nReq">0</b><span>Waiting</span></button>
+<button role="tab" data-c="veh" aria-selected="false"><b id="nFree">0</b><span>Vehicles free</span></button>
+<button role="tab" data-c="trip" aria-selected="false"><b id="nTrip">0</b><span>On a trip</span></button>
+</div>
+<div class="cols">
+<section class="col" id="req"><h2>Waiting <button class="btn line" id="sim" style="min-height:40px;padding:6px 10px;font-size:14px">+ New request</button></h2><div id="reqList"></div></section>
+<section class="col" id="veh" hidden><h2>Vehicles</h2><p class="meta" style="margin:0 0 6px">Tap a vehicle to see what its driver's app reports.</p><div id="vehList"></div></section>
+<section class="col" id="trip" hidden><h2>On a trip</h2><div id="tripList"></div><h2 style="margin-top:22px">Dashcam clips to keep</h2><div id="incList"></div></section>
+</div>
+<footer>Runs the real dispatch rules in your browser with a fictional fleet. Fares use placeholder rates. Dashcam footage stays on each mirror's SD card; the board only says which clip to keep.</footer>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>/*KAFA*/</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const peso=c=>'₱'+Math.round(c/100).toLocaleString('en-PH');
+const TZ={timeZone:'Asia/Manila'};
+const hm=d=>new Date(d).toLocaleTimeString('en-PH',{...TZ,hour:'numeric',minute:'2-digit'});
+const dayhm=d=>new Date(d).toLocaleString('en-PH',{...TZ,month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const MODE={MODE_PUV:'PUV route',MODE_RIDE_HAILING:'Ride',MODE_DELIVERY:'Delivery'};
+const KIND={MODE_RIDE_HAILING:['ride','Ride'],MODE_DELIVERY:['parcel','Parcel']};
+const WHY={DELIVERY_REQUIRES_OFF_ROUTE:'Still on its PUV route',DELIVERY_REQUIRES_EMPTY_VEHICLE:'Has passengers aboard',PUV_PASSENGERS_ABOARD:'PUV passengers still aboard',DRIVER_NOT_LIVE:'Driver not yet cleared by LTFRB',MODE_DISABLED_BY_TSC:'Mode switched off by the cooperative',TRIP_IN_PROGRESS:'Busy on a trip'};
+const INC={PASSENGER_DISPUTE:'Passenger dispute',ACCIDENT:'Accident',DAMAGE:'Damage',OTHER:'Other'};
+const ME='dispatcher-demo';
+let K,coop,openAssign=null,openInc=null,newest=null;
+
+const PRESETS=[
+ {mode:'MODE_RIDE_HAILING',label:'Ride',from:'SM City San Fernando',to:'Brgy. Dolores',km:4.2,min:14,who:'2 passengers'},
+ {mode:'MODE_DELIVERY',label:'Food order',from:'Kusina ni Aling Nena',to:'12 Rizal St, Sta. Ana',km:3.1,min:12,kg:2,what:'2× Chicken Inasal, 1× Halo-Halo'},
+ {mode:'MODE_DELIVERY',label:'Parcel',from:'Sta. Ana Public Market',to:'Brgy. San Jose',km:6.5,min:20,kg:18,what:'Sack of rice, 2 boxes'},
+ {mode:'MODE_RIDE_HAILING',label:'Ride',from:'Clark terminal',to:'Angeles City Hall',km:9,min:25,who:'Senior + 1'},
+ {mode:'MODE_DELIVERY',label:'Food order',from:'Bahay Kubo Eatery',to:'Blk 5 Lot 2, San Jose',km:2.4,min:9,kg:1,what:'1× Pork Sisig'},
+];
+let pi=0; const info=new Map(); // tripId -> preset (demo labels only)
+async function addRequest(){
+  const p=PRESETS[pi++%PRESETS.length];
+  const t=await K.dispatch.createTrip({mode:p.mode,pickup:{lat:15.03,lng:120.68},dropoff:{lat:15.05,lng:120.7},distanceKm:p.km,durationMin:p.min,cargo:p.kg?{weightKg:p.kg,description:p.what}:undefined},'demo');
+  info.set(t.id,p); newest=t.id; return t;
+}
+
+async function load(){
+  const [trips,vehicles,drivers,incidents]=await Promise.all([K.repos.trips.list(),K.repos.vehicles.list(),K.repos.drivers.list(),K.dispatch.incidents('coop')]);
+  coop=await K.repos.cooperatives.get('coop');
+  const D=Object.fromEntries(drivers.map(d=>[d.id,d]));
+  return {trips,vehicles,D,incidents};
+}
+
+function check(v,trip,D){
+  const d=D[v.driverId];
+  if(!d?.isLive) return {ok:false,why:WHY.DRIVER_NOT_LIVE};
+  if(v.activeTripId) return {ok:false,why:WHY.TRIP_IN_PROGRESS};
+  if(v.mode===trip.mode) return {ok:true,why:'Ready now'};
+  const r=K.canTransition(v,trip.mode,coop,d);
+  return r.ok?{ok:true,why:`Ready · switches ${MODE[v.mode]} → ${MODE[trip.mode]}`}:{ok:false,why:WHY[r.error]||r.message};
+}
+
+async function render(){
+  const {trips,vehicles,D,incidents}=await load();
+  const waiting=trips.filter(t=>t.status==='REQUESTED');
+  const active=trips.filter(t=>t.status==='ASSIGNED'||t.status==='STARTED');
+  const free=vehicles.filter(v=>!v.activeTripId&&D[v.driverId]?.isLive);
+  $('#nReq').textContent=waiting.length;$('#nFree').textContent=free.length;$('#nTrip').textContent=active.length;
+  const desc=t=>{const p=info.get(t.id)||{};const [cls,lbl]=KIND[t.mode];return `<div class="kind ${p.label==='Food order'?'food':cls}">${esc(p.label||lbl)}</div><div class="route">${esc(p.from)} → ${esc(p.to)}</div><div class="meta">${esc(p.who||p.what||'')} · ${t.distanceKm} km · <span class="fare">${peso(t.fare)}</span></div>`};
+
+  $('#reqList').innerHTML=waiting.length?waiting.map(t=>{
+    const mins=Math.max(0,Math.round((Date.now()-new Date(t.requestedAt))/60000));
+    let picker='';
+    if(openAssign===t.id){
+      const rows=vehicles.map(v=>({v,c:check(v,t,D)})).sort((a,b)=>(b.c.ok-a.c.ok)||((b.v.mode===t.mode)-(a.v.mode===t.mode)));
+      picker=`<div style="margin-top:8px">${rows.map(({v,c})=>`<button class="pick" data-assign="${esc(t.id)}" data-v="${esc(v.id)}" ${c.ok?'':'disabled'}><span><span class="plate">${esc(v.plateNumber)}</span> · ${esc(D[v.driverId]?.fullName)}</span><span class="pill">${MODE[v.mode]}</span><span class="why ${c.ok?'ok':'no'}">${esc(c.why)}</span></button>`).join('')}</div>
+      <div class="row"><button class="btn line" data-close>Close</button></div>`;
+    }
+    return `<div class="card ${newest===t.id?'new':''}">${desc(t)}<div class="meta">Waiting ${mins} min</div>${openAssign===t.id?picker:`<div class="row"><button class="btn" data-open="${esc(t.id)}">Assign</button></div>`}</div>`;
+  }).join(''):'<p class="empty">Nothing waiting. Tap “+ New request” to try one.</p>';
+
+  $('#vehList').innerHTML=vehicles.map(v=>{
+    const d=D[v.driverId],busy=v.activeTripId;
+    const status=!d?.isLive?'<span class="no">Not cleared by LTFRB</span>':busy?'<span class="no">On a trip</span>':'<span class="ok">Free</span>';
+    const cam=v.dashcam?`Mirror dashcam: ${[v.dashcam.front&&'front',v.dashcam.rear&&'rear'].filter(Boolean).join(' + ')}${v.dashcam.clockOffsetSec?` · clock ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'}`:''}`:'No dashcam';
+    return `<details class="veh" data-veh="${esc(v.id)}" ${openVeh.has(v.id)?'open':''}><summary><span><span class="plate">${esc(v.plateNumber)}</span> · ${esc(d?.fullName)}</span><span class="pill ${v.mode==='MODE_DELIVERY'?'red':v.mode==='MODE_PUV'?'solid':''}">${MODE[v.mode]}</span><span class="meta">${status} · ${v.occupancy}/${v.capacity} aboard · ${v.onPuvRoute?'on route':'off route'}</span></summary>
+    <div class="meta" style="margin-top:4px">${esc(cam)}</div>
+    <div class="sim"><b>Driver's app reports</b> (demo controls)
+      <div class="row"><span class="step"><button data-occ="-1" data-id="${esc(v.id)}" aria-label="One fewer aboard">−</button></span><span>${v.occupancy} aboard</span><span class="step"><button data-occ="1" data-id="${esc(v.id)}" aria-label="One more aboard">+</button></span>
+      <button class="chip" data-route="${esc(v.id)}" aria-pressed="${v.onPuvRoute}">${v.onPuvRoute?'On route':'Off route'}</button></div></div></details>`;
+  }).join('');
+
+  $('#tripList').innerHTML=active.length?active.map(t=>{
+    const v=vehicles.find(x=>x.id===t.vehicleId),d=D[v?.driverId];
+    const next=t.status==='ASSIGNED'?`<button class="btn dark" data-adv="STARTED" data-t="${esc(t.id)}">Picked up</button><button class="btn line" data-adv="CANCELLED" data-t="${esc(t.id)}">Cancel</button>`:`<button class="btn dark" data-adv="COMPLETED" data-t="${esc(t.id)}">Done</button>`;
+    const inc=openInc===t.id?`<div class="sim"><b>What happened?</b><div class="row">${Object.entries(INC).map(([k,l])=>`<button class="chip" data-kind="${k}" aria-pressed="${pendingKind===k}">${l}</button>`).join('')}</div><input type="text" id="incNote" maxlength="200" placeholder="Short note (optional)"><div class="row"><button class="btn" data-saveinc="${esc(t.id)}" ${pendingKind?'':'disabled'}>Save and keep clip</button><button class="btn line" data-close>Close</button></div></div>`:'';
+    return `<div class="card">${desc(t)}<div style="margin-top:6px"><span class="plate">${esc(v?.plateNumber)}</span> · ${esc(d?.fullName)} · <b>${t.status==='ASSIGNED'?'Going to pickup':'Passenger/cargo aboard'}</b></div>
+    <div class="row">${next}<button class="btn line" data-inc="${esc(t.id)}">Report incident</button></div>${inc}</div>`;
+  }).join(''):'<p class="empty">No vehicles out on a job.</p>';
+
+  $('#incList').innerHTML=incidents.length?incidents.slice().reverse().map(i=>{
+    const v=vehicles.find(x=>x.id===i.vehicleId),d=D[v?.driverId];
+    if(!i.clip) return `<div class="clip"><b>${esc(v?.plateNumber)} · ${INC[i.kind]}</b><br>This vehicle has no dashcam. Take the driver's statement instead.</div>`;
+    const skew=v.dashcam.clockOffsetSec?` <span class="meta">(real time ${hm(i.clip.from)}–${hm(i.clip.to)}; camera clock is ${Math.abs(v.dashcam.clockOffsetSec/60)} min ${v.dashcam.clockOffsetSec>0?'fast':'slow'})</span>`:'';
+    return `<div class="clip"><b>${esc(v?.plateNumber)} · ${esc(d?.fullName)} · ${INC[i.kind]}</b>${i.note?`<br>${esc(i.note)}`:''}<br>Ask the driver to save the <b>${i.clip.cameras.join(' and ')}</b> camera clip showing<br><strong>${hm(i.clip.cameraFrom)} to ${hm(i.clip.cameraTo)}</strong> on the mirror screen.${skew}<br><span class="no">Save it before ${dayhm(i.clip.pullBefore)}</span>: the SD card records over old video after ${v.dashcam.loopDays} days.</div>`;
+  }).join(''):'<p class="empty">No incidents flagged.</p>';
+}
+const openVeh=new Set(); let pendingKind=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2600)};
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.closest('.board')){document.querySelectorAll('.board button').forEach(x=>x.setAttribute('aria-selected',x===b));['req','veh','trip'].forEach(c=>$('#'+c).hidden=c!==b.dataset.c);return}
+  try{
+    if(b.id==='sim'){await addRequest();toast('New request waiting')}
+    else if(b.dataset.open){openAssign=b.dataset.open}
+    else if('close' in b.dataset){openAssign=null;openInc=null;pendingKind=null}
+    else if(b.dataset.assign){
+      const t=await K.repos.trips.get(b.dataset.assign),v=await K.repos.vehicles.get(b.dataset.v);
+      if(v.mode!==t.mode) await K.dispatch.changeMode(v.id,t.mode,'coop');
+      await K.dispatch.assign(t.id,v.id,'coop');openAssign=null;toast(`Sent to ${v.plateNumber}`);
+    }
+    else if(b.dataset.adv){await K.dispatch.advance(b.dataset.t,b.dataset.adv,'coop');toast(b.dataset.adv==='COMPLETED'?'Trip done':b.dataset.adv==='STARTED'?'Picked up':'Trip cancelled')}
+    else if(b.dataset.inc){openInc=b.dataset.inc;pendingKind=null}
+    else if(b.dataset.kind){pendingKind=b.dataset.kind}
+    else if(b.dataset.saveinc){const t=await K.repos.trips.get(b.dataset.saveinc);await K.dispatch.reportIncident(t.vehicleId,'coop',{kind:pendingKind,note:$('#incNote')?.value.trim()||'',tripId:t.id},ME);openInc=null;pendingKind=null;toast('Clip request saved')}
+    else if(b.dataset.occ){e.preventDefault();const v=await K.repos.vehicles.get(b.dataset.id);await K.dispatch.updateStatus(v.id,'coop',{occupancy:Math.min(v.capacity,Math.max(0,v.occupancy+ +b.dataset.occ))})}
+    else if(b.dataset.route){e.preventDefault();const v=await K.repos.vehicles.get(b.dataset.route);await K.dispatch.updateStatus(v.id,'coop',{onPuvRoute:!v.onPuvRoute})}
+    else return;
+  }catch(err){toast(WHY[err.code]||err.message)}
+  render();
+});
+document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.veh){d.open?openVeh.add(d.dataset.veh):openVeh.delete(d.dataset.veh)}},true);
+const tick=()=>$('#clock').textContent=new Date().toLocaleString('en-PH',{...TZ,weekday:'short',hour:'numeric',minute:'2-digit'});
+tick();setInterval(tick,30000);
+
+Kafa.boot().then(async k=>{
+  K={...Kafa,...k};
+  for(let i=0;i<3;i++) await addRequest();
+  // one job already out, so the "On a trip" column isn't empty
+  const t=await addRequest(); await K.dispatch.assign(t.id,'v0','coop'); await K.dispatch.advance(t.id,'STARTED','coop');
+  newest=null; render();
+}).catch(err=>{document.querySelector('.cols').textContent='The demo could not start: '+err.message});
+}
+</script>
+</body></html>

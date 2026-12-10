@@ -101,6 +101,18 @@ export function buildServer(svc: Services, jwtSecret: Uint8Array, opts: { logger
     return svc.dispatch.updateStatus((req.params as any).id, coopOf(req), { occupancy: b.occupancy, onPuvRoute: b.on_puv_route, location: b.location });
   });
 
+  // ---- Incidents / dashcam clips (TSC only: footage is personal data) ----
+  app.post('/v1/vehicles/:id/incidents', {
+    preHandler: auth('tsc_admin', 'driver'),
+    schema: { ...params, ...body({ kind: { enum: ['PASSENGER_DISPUTE', 'ACCIDENT', 'DAMAGE', 'OTHER'] }, note: { type: 'string', maxLength: 500 }, trip_id: id }, ['kind']) },
+  }, async (req, reply) => {
+    const b = req.body as any;
+    const inc = await svc.dispatch.reportIncident((req.params as any).id, coopOf(req), { kind: b.kind, note: b.note ?? '', tripId: b.trip_id }, req.principal!.sub);
+    return reply.code(201).send(inc);
+  });
+
+  app.get('/v1/incidents', { preHandler: auth('tsc_admin') }, async (req) => svc.dispatch.incidents(coopOf(req)));
+
   // ---- Drivers / LTFRB KYC (TSC only: contains PII) ----
   app.post('/v1/drivers', {
     preHandler: auth('tsc_admin'),

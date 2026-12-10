@@ -83,21 +83,27 @@ model Driver {
 }
 
 model Vehicle {
-  id            String      @id @default(uuid())
-  cooperativeId String
-  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
-  plateNumber   String      @unique
-  driverId      String?
-  driver        Driver?     @relation(fields: [driverId], references: [id])
-  mode          Mode        @default(MODE_PUV)
-  occupancy     Int         @default(0)
-  capacity      Int
-  onPuvRoute    Boolean     @default(false)
-  puvRouteId    String?
-  activeTripId  String?     @unique
-  lat           Float?
-  lng           Float?
-  trips         Trip[]
+  id                    String      @id @default(uuid())
+  cooperativeId         String
+  cooperative           Cooperative @relation(fields: [cooperativeId], references: [id])
+  plateNumber           String      @unique
+  driverId              String?
+  driver                Driver?     @relation(fields: [driverId], references: [id])
+  mode                  Mode        @default(MODE_PUV)
+  occupancy             Int         @default(0)
+  capacity              Int
+  onPuvRoute            Boolean     @default(false)
+  puvRouteId            String?
+  activeTripId          String?     @unique
+  lat                   Float?
+  lng                   Float?
+  trips                 Trip[]
+  // Rear-view-mirror dashcam; footage stays on the SD card.
+  dashcamFront          Boolean     @default(false)
+  dashcamRear           Boolean     @default(false)
+  dashcamClockOffsetSec Int         @default(0)
+  dashcamLoopDays       Int         @default(3)
+  incidents             Incident[]
 
   @@index([cooperativeId, mode])
 }
@@ -239,4 +245,31 @@ model OrderDraft {
   createdAt          DateTime            @default(now())
 
   @@index([createdBy])
+}
+
+enum IncidentKind {
+  PASSENGER_DISPUTE
+  ACCIDENT
+  DAMAGE
+  OTHER
+}
+
+/// Request to keep a dashcam clip. Footage is personal data: TSC-only.
+model Incident {
+  id         String       @id @default(uuid())
+  tripId     String?
+  vehicleId  String
+  vehicle    Vehicle      @relation(fields: [vehicleId], references: [id])
+  kind       IncidentKind
+  note       String       @default("")
+  reportedBy String
+  reportedAt DateTime     @default(now())
+  clipFrom   DateTime?
+  clipTo     DateTime?
+  cameraFrom DateTime?
+  cameraTo   DateTime?
+  cameras    String[]
+  pullBefore DateTime?
+
+  @@index([vehicleId])
 }

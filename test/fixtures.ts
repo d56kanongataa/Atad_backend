@@ -11,7 +11,7 @@ export const driver = (o: Partial<Driver> = {}): Driver => ({
 
 export const vehicle = (o: Partial<Vehicle> = {}): Vehicle => ({
   id: 'v1', cooperativeId: 'c1', plateNumber: 'ABC 1234', driverId: 'd1', mode: 'MODE_PUV', occupancy: 0, capacity: 16,
-  onPuvRoute: false, puvRouteId: 'r1', activeTripId: null, location: null, ...o,
+  onPuvRoute: false, puvRouteId: 'r1', activeTripId: null, location: null, dashcam: null, ...o,
 });
 
 export const trip = (o: Partial<Trip> = {}): Trip => ({

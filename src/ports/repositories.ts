@@ -1,5 +1,5 @@
 import type {
-  Cooperative, Driver, MenuDraft, MenuItem, MenuPreparationTask, OrderDraft, Restaurant, Trip, Vehicle,
+  Cooperative, Driver, Incident, MenuDraft, MenuItem, MenuPreparationTask, OrderDraft, Restaurant, Trip, Vehicle,
 } from '../domain/models.ts';
 
 // Persistence ports. In-memory adapters back the MVP; Prisma adapters implement
@@ -27,4 +27,5 @@ export interface Repositories {
   drafts: Repo<MenuDraft>;
   prepTasks: Repo<MenuPreparationTask>;
   orders: Repo<OrderDraft>;
+  incidents: Repo<Incident>;
 }

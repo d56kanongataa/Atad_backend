@@ -164,6 +164,55 @@ paths:
       responses:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
 
+  /v1/vehicles/{id}/incidents:
+    post:
+      summary: Flag an incident; returns which dashcam clip the driver must keep
+      description: |
+        Footage stays on the vehicle's mirror-dashcam SD card. The clip window is 5 min before to
+        2 min after the report, also given in the camera's own (often wrong) clock, plus the time
+        the SD card will record over it. Personal data: TSC roles only.
+      x-roles: [tsc_admin, driver]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [PASSENGER_DISPUTE, ACCIDENT, DAMAGE, OTHER] }
+                note: { type: string, maxLength: 500 }
+                trip_id: { type: string }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  kind: { type: string }
+                  clip:
+                    nullable: true
+                    type: object
+                    properties:
+                      from: { type: string, format: date-time }
+                      to: { type: string, format: date-time }
+                      cameraFrom: { type: string, format: date-time, description: as shown on the dashcam screen }
+                      cameraTo: { type: string, format: date-time }
+                      cameras: { type: array, items: { type: string, enum: [front, rear] } }
+                      pullBefore: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /v1/incidents:
+    get:
+      summary: The cooperative's incidents and clip requests
+      x-roles: [tsc_admin]
+      responses: { '200': { description: List } }
+
   /v1/drivers:
     post:
       summary: Start driver onboarding (LTFRB KYC); status starts PENDING

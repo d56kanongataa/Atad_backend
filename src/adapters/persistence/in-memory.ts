@@ -25,5 +25,6 @@ export function createInMemoryRepositories(): Repositories {
     drafts: new MemoryRepo(),
     prepTasks: new MemoryRepo(),
     orders: new MemoryRepo(),
+    incidents: new MemoryRepo(),
   };
 }

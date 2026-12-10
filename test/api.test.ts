@@ -130,6 +130,19 @@ describe('dispatch over HTTP', () => {
   });
 });
 
+describe('incidents and dashcam clips', () => {
+  it('TSC flags an incident and gets the clip to keep; platforms cannot', async () => {
+    const t = await tok('tsc_admin', 'coop-demo');
+    const r = await call('POST', '/v1/vehicles/veh-demo/incidents', t, { kind: 'PASSENGER_DISPUTE', note: 'Fare argument' });
+    assert.equal(r.code, 201);
+    assert.deepEqual(r.body.clip.cameras, ['front', 'rear']);
+    assert.equal((await call('POST', '/v1/vehicles/veh-demo/incidents', await tok('platform'), { kind: 'OTHER' })).code, 403);
+    assert.equal((await call('GET', '/v1/incidents', await tok('platform'))).code, 403);
+    assert.equal((await call('GET', '/v1/incidents', await tok('tsc_admin', 'other-coop'))).body.length, 0);
+    assert.equal((await call('GET', '/v1/incidents', t)).body.length, 1);
+  });
+});
+
 describe('menu pipeline (human in the loop)', () => {
   it('upload -> draft needing review -> approve -> orderable', async () => {
     const admin = await tok('tsc_admin', 'coop-demo');
